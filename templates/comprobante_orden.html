@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprobante no fiscal - Orden #{{ orden.id }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 16mm;
+        }
+
+        body {
+            color: #212529;
+            font-family: Arial, sans-serif;
+            font-size: 13px;
+            margin: 0 auto;
+            max-width: 800px;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: flex-end;
+            margin: 18px 0;
+        }
+
+        .print-button {
+            background: #212529;
+            border: 0;
+            border-radius: 4px;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 10px 16px;
+        }
+
+        header {
+            border-bottom: 2px solid #212529;
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+        }
+
+        h1 {
+            font-size: 23px;
+            margin: 0 0 6px;
+        }
+
+        h2 {
+            font-size: 17px;
+            margin: 0;
+        }
+
+        .notice {
+            background: #fff3cd;
+            border: 1px solid #ffda6a;
+            font-weight: bold;
+            margin: 16px 0;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .columns {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: 1fr 1fr;
+            margin-bottom: 18px;
+        }
+
+        .panel {
+            border: 1px solid #ced4da;
+            padding: 12px;
+        }
+
+        .panel p {
+            margin: 5px 0;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+        }
+
+        th, td {
+            border-bottom: 1px solid #dee2e6;
+            padding: 9px 7px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: #f1f3f5;
+        }
+
+        .numeric {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .total {
+            font-size: 17px;
+            font-weight: bold;
+            margin-top: 14px;
+            text-align: right;
+        }
+
+        .footer {
+            border-top: 1px solid #ced4da;
+            margin-top: 24px;
+            padding-top: 10px;
+            text-align: center;
+        }
+
+        @media print {
+            .toolbar {
+                display: none;
+            }
+
+            body {
+                max-width: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button class="print-button" type="button" onclick="window.print()">Imprimir comprobante</button>
+    </div>
+
+    <header>
+        <h1>Comprobante de trabajos y repuestos</h1>
+        <h2>Orden de trabajo #{{ orden.id }}</h2>
+    </header>
+
+    <div class="notice">
+        DOCUMENTO NO FISCAL: no es una factura legal, no tiene validez fiscal y no acredita pago.
+    </div>
+
+    <div class="columns">
+        <section class="panel">
+            <strong>Cliente</strong>
+            <p>{{ orden.cliente_nombre }} {{ orden.cliente_apellido }}</p>
+            {% if orden.cliente_cedula %}<p>C.I.: {{ orden.cliente_cedula }}</p>{% endif %}
+            {% if orden.cliente_tel %}<p>Teléfono: {{ orden.cliente_tel }}</p>{% endif %}
+        </section>
+        <section class="panel">
+            <strong>Vehículo</strong>
+            <p>{{ orden.marca }} {{ orden.modelo }}{% if orden.anio %} ({{ orden.anio }}){% endif %}</p>
+            <p>Chapa: {{ orden.chapa }}</p>
+            {% if orden.kilometraje_ingreso is not none %}
+                <p>Kilometraje al ingreso: {{ orden.kilometraje_ingreso }} km</p>
+            {% endif %}
+            <p>Fecha de ingreso: {{ orden.fecha_ingreso.strftime('%d/%m/%Y %H:%M') if orden.fecha_ingreso else '—' }}</p>
+        </section>
+    </div>
+
+    <section class="panel">
+        <strong>Trabajo solicitado / diagnóstico</strong>
+        <p>{{ orden.sintoma }}</p>
+    </section>
+
+    <h2 style="margin: 20px 0 10px;">Detalle de trabajos y repuestos</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Descripción</th>
+                <th class="numeric">Cantidad</th>
+                <th class="numeric">Precio unitario</th>
+                <th class="numeric">Subtotal</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for linea in lineas %}
+            <tr>
+                <td>
+                    <strong>{{ linea.repuesto_nombre }}</strong>
+                    {% if linea.repuesto_descripcion %}<br>{{ linea.repuesto_descripcion }}{% endif %}
+                </td>
+                <td class="numeric">{{ linea.cantidad }}</td>
+                <td class="numeric">{{ linea.precio_unitario_formateado }} Gs.</td>
+                <td class="numeric">{{ linea.subtotal_formateado }} Gs.</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4">La orden no tiene trabajos ni repuestos detallados.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p class="total">Total: {{ total_formateado }} Gs.</p>
+
+    <footer class="footer">
+        Comprobante informativo asociado a la orden de trabajo #{{ orden.id }}.
+        No reemplaza una factura ni un comprobante fiscal.
+    </footer>
+</body>
+</html>

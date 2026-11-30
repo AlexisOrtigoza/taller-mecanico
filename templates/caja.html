@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caja - Taller Mecánico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+{% include '_session_controls.html' %}
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="container mt-3">
+        {% for category, message in messages %}
+        <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }} alert-dismissible fade show">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+{% endwith %}
+
+<main class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">Caja y cobros</h2>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-secondary">Volver al panel</a>
+    </div>
+
+    {% if not sesion %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">Abrir caja</div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('caja.abrir') }}" class="row g-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="col-md-3">
+                    <label class="form-label">Fondo inicial (Gs.)</label>
+                    <input type="number" step="1" min="0" name="fondo_inicial" value="0" class="form-control" required>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label">Observaciones</label>
+                    <input type="text" name="observaciones" maxlength="500" class="form-control">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button class="btn btn-success w-100" type="submit">Abrir caja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% else %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm"><div class="card-body">
+                <h6>Sesión abierta</h6>
+                <p class="mb-1"><strong>{{ sesion.usuario_apertura }}</strong></p>
+                <p class="mb-1">Desde: {{ sesion.fecha_apertura.strftime('%d/%m/%Y %H:%M') }}</p>
+                <p class="mb-0">Fondo: {{ decimal(sesion.fondo_inicial) }}</p>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm"><div class="card-body">
+                <h6>Ingresos y egresos en efectivo</h6>
+                <p class="mb-1">Ingresos: {{ decimal(resumen.efectivo_ingresos) }}</p>
+                <p class="mb-0">Egresos: {{ decimal(resumen.efectivo_egresos) }}</p>
+            </div></div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm border-success"><div class="card-body">
+                <h6>Efectivo esperado</h6>
+                {% set esperado = sesion.fondo_inicial + resumen.efectivo_ingresos - resumen.efectivo_egresos %}
+                <h3 class="text-success mb-0">{{ decimal(esperado) }}</h3>
+            </div></div>
+        </div>
+    </div>
+
+    {% if orden_seleccionada %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">Registrar cobro - Orden #{{ orden_seleccionada.id }}</div>
+        <div class="card-body">
+            <p><strong>Cliente:</strong> {{ orden_seleccionada.cliente_nombre }} |
+               <strong>Vehículo:</strong> {{ orden_seleccionada.marca }} {{ orden_seleccionada.modelo }} ({{ orden_seleccionada.chapa }})</p>
+            <p><strong>Total:</strong> {{ decimal(orden_seleccionada.costo_total) }} |
+               <strong>Pagado:</strong> {{ decimal(pagado) }} |
+               <strong>Saldo:</strong> {{ decimal(saldo_orden) }}</p>
+            <form method="POST" action="{{ url_for('caja.cobrar', orden_id=orden_seleccionada.id) }}" class="row g-3">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="col-md-3">
+                    <label class="form-label">Monto (Gs.)</label>
+                    <input type="number" step="1" min="1" max="{{ saldo_orden|int }}" name="monto" value="{{ saldo_orden|int }}" class="form-control" required>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Método</label>
+                    <select name="metodo" class="form-select" required>
+                        {% for metodo in metodos %}
+                        <option value="{{ metodo }}">{{ metodo|capitalize }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Referencia</label>
+                    <input type="text" name="referencia" maxlength="120" class="form-control" placeholder="N.º transferencia, tarjeta, etc.">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-success w-100">Cobrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+            <span>Órdenes pendientes de cobro</span>
+            <input id="buscarPendientes" type="search" class="form-control form-control-sm"
+                   style="max-width: 280px" placeholder="Buscar orden, cliente o chapa" autofocus>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead><tr><th>Orden</th><th>Cliente</th><th>Vehículo</th><th>Total</th><th>Pagado</th><th>Acción</th></tr></thead>
+                <tbody>
+                {% for orden in pendientes %}
+                <tr class="fila-pendiente">
+                    <td>#{{ orden.id }}</td>
+                    <td>{{ orden.cliente_nombre }}</td>
+                    <td>{{ orden.marca }} {{ orden.modelo }} ({{ orden.chapa }})</td>
+                    <td>{{ decimal(orden.costo_total) }}</td>
+                    <td>{{ decimal(orden.pagado) }}</td>
+                    <td><a class="btn btn-sm btn-success" href="{{ url_for('caja.panel', orden_id=orden.id) }}">Cobrar</a></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No hay órdenes pendientes de cobro.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-5">
+            <div class="card shadow-sm">
+                <div class="card-header">Registrar movimiento</div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('caja.movimiento') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <div class="mb-2">
+                            <label class="form-label">Tipo</label>
+                            <select name="tipo" class="form-select" required>
+                                <option value="INGRESO">Ingreso</option>
+                                <option value="EGRESO">Egreso</option>
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Medio</label>
+                            <select name="medio" class="form-select" required>
+                                {% for medio in metodos %}<option value="{{ medio }}">{{ medio|capitalize }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label">Monto (Gs.)</label>
+                            <input type="number" name="monto" min="1" step="1" class="form-control" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Concepto</label>
+                            <input type="text" name="concepto" maxlength="200" class="form-control" required>
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100">Registrar movimiento</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-7">
+            <div class="card shadow-sm">
+                <div class="card-header">Movimientos de la sesión</div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>Hora</th><th>Tipo</th><th>Medio</th><th>Concepto</th><th class="text-end">Monto</th></tr></thead>
+                        <tbody>
+                        {% for movimiento in movimientos %}
+                        <tr>
+                            <td>{{ movimiento.fecha.strftime('%H:%M') }}</td>
+                            <td>{{ movimiento.tipo }}</td>
+                            <td>{{ movimiento.medio }}</td>
+                            <td>{{ movimiento.concepto }}</td>
+                            <td class="text-end">{{ decimal(movimiento.monto) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-3">Sin movimientos.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4 border-warning">
+        <div class="card-header">Cerrar caja</div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('caja.cerrar') }}" class="row g-3"
+                  onsubmit="return confirm('¿Cerrar la caja de esta sesión?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="col-md-3">
+                    <label class="form-label">Efectivo contado (Gs.)</label>
+                    <input type="number" name="efectivo_contado" min="0" step="1" class="form-control" required>
+                </div>
+                <div class="col-md-7">
+                    <label class="form-label">Observaciones de cierre</label>
+                    <input type="text" name="observaciones" maxlength="500" class="form-control">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-warning w-100">Cerrar caja</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if historial %}
+    <div class="card shadow-sm">
+        <div class="card-header">Historial de cierres</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Cierre</th><th>Apertura</th><th>Fondo</th><th>Contado</th><th>Diferencia</th></tr></thead>
+                <tbody>
+                {% for cierre in historial %}
+                <tr>
+                    <td>{{ cierre.fecha_cierre.strftime('%d/%m/%Y %H:%M') if cierre.fecha_cierre else '—' }}</td>
+                    <td>{{ cierre.usuario_apertura }}</td>
+                    <td>{{ decimal(cierre.fondo_inicial) }}</td>
+                    <td>{{ decimal(cierre.efectivo_contado) if cierre.efectivo_contado is not none else '—' }}</td>
+                    <td>{{ decimal(cierre.diferencia) if cierre.diferencia is not none else '—' }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const buscarPendientes = document.getElementById('buscarPendientes');
+    if (buscarPendientes) {
+        buscarPendientes.addEventListener('input', function () {
+            const termino = this.value.toLowerCase().trim();
+            document.querySelectorAll('.fila-pendiente').forEach(function (fila) {
+                fila.hidden = termino && !fila.textContent.toLowerCase().includes(termino);
+            });
+        });
+    }
+</script>
+</body>
+</html>

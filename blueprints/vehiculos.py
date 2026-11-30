@@ -1,8 +1,83 @@
-from flask import Blueprint, render_template, request, redirect, url_for, abort, flash
+from flask import Blueprint, current_app, render_template, request, redirect, url_for, abort, flash
 from db import obtener_conexion
 from psycopg2.extras import RealDictCursor
 
 vehiculos_bp = Blueprint('vehiculos', __name__)
+
+@vehiculos_bp.route('/nuevo-rapido', methods=['POST'])
+def nuevo_vehiculo_rapido():
+    cliente_id = request.form.get('cliente_id') or None
+    marca = request.form.get('marca', '').strip()
+    modelo = request.form.get('modelo', '').strip()
+    chapa = request.form.get('chapa', '').strip()
+    anio = request.form.get('anio') or None
+    kilometraje = request.form.get('kilometraje', '').strip()
+
+    if not marca or not modelo or not chapa or not kilometraje:
+        return {'error': 'Completa la chapa, marca, modelo y kilometraje del vehículo.'}, 400
+    try:
+        kilometraje = int(kilometraje)
+        if kilometraje < 0:
+            raise ValueError
+    except ValueError:
+        return {'error': 'El kilometraje debe ser un número igual o mayor a cero.'}, 400
+    if anio is not None:
+        try:
+            anio = int(anio)
+            if anio < 1900 or anio > 2100:
+                raise ValueError
+        except ValueError:
+            return {'error': 'El año del vehículo debe estar entre 1900 y 2100.'}, 400
+    if cliente_id is not None:
+        try:
+            cliente_id = int(cliente_id)
+        except ValueError:
+            return {'error': 'El cliente seleccionado no es válido.'}, 400
+
+    conn = None
+    cursor = None
+    try:
+        conn = obtener_conexion()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        if cliente_id is not None:
+            cursor.execute("SELECT id FROM clientes WHERE id = %s", (cliente_id,))
+            if not cursor.fetchone():
+                return {'error': 'El cliente seleccionado ya no existe. Búscalo nuevamente.'}, 400
+
+        cursor.execute("""
+            SELECT id FROM vehiculos
+            WHERE UPPER(REPLACE(REPLACE(chapa, ' ', ''), '-', '')) =
+                  UPPER(REPLACE(REPLACE(%s, ' ', ''), '-', ''))
+            LIMIT 1
+        """, (chapa,))
+        if cursor.fetchone():
+            return {'error': 'Esa chapa ya está registrada. Búscala y selecciona el vehículo existente.'}, 409
+
+        cursor.execute("""
+            INSERT INTO vehiculos (cliente_id, marca, modelo, anio, chapa, kilometraje)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, marca, modelo, anio, chapa, kilometraje
+        """, (cliente_id, marca, modelo, anio, chapa, kilometraje))
+        vehiculo = cursor.fetchone()
+        if cliente_id is not None:
+            cursor.execute("""
+                INSERT INTO vehiculo_clientes (vehiculo_id, cliente_id)
+                VALUES (%s, %s)
+                ON CONFLICT (vehiculo_id, cliente_id) DO NOTHING
+            """, (vehiculo['id'], cliente_id))
+        conn.commit()
+        return {'vehiculo': vehiculo}
+    except Exception:
+        if conn:
+            conn.rollback()
+        current_app.logger.exception('No se pudo registrar el vehículo desde la orden')
+        return {'error': 'No se pudo registrar el vehículo. Intenta nuevamente.'}, 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
 
 @vehiculos_bp.route('/nuevo', methods=['GET', 'POST'])
 def nuevo_vehiculo():
@@ -53,10 +128,11 @@ def nuevo_vehiculo():
                         vehiculo_id=vehiculo_id
                     ))
                 return redirect(url_for('main.dashboard'))
-            except Exception as e:
+            except Exception:
+                current_app.logger.exception('No se pudo asociar el vehículo al cliente')
                 return render_template(
                     'nuevo_vehiculo.html',
-                    error=f"Error al asociar el vehículo: {e}",
+                    error="No se pudo asociar el vehículo. Intenta nuevamente.",
                     chapa_inicial=chapa,
                     volver_a_orden=volver_a_orden,
                     datos_iniciales=datos_iniciales,
@@ -127,10 +203,11 @@ def nuevo_vehiculo():
                     vehiculo_id=vehiculo_id
                 ))
             return redirect(url_for('main.dashboard'))
-        except Exception as e:
+        except Exception:
+            current_app.logger.exception('No se pudo registrar el vehículo')
             return render_template(
                 'nuevo_vehiculo.html',
-                error=f"Error al registrar vehículo: {e}",
+                error="No se pudo registrar el vehículo. Verifica los datos e intenta nuevamente.",
                 chapa_inicial=chapa,
                 volver_a_orden=volver_a_orden,
                 datos_iniciales={'marca': marca, 'modelo': modelo, 'anio': anio or '', 'kilometraje': kilometraje or ''},
@@ -146,8 +223,9 @@ def nuevo_vehiculo():
             cliente_inicial = cursor.fetchone()
             cursor.close()
             conn.close()
-        except Exception as e:
-            return f"Error al cargar el cliente: {e}", 500
+        except Exception:
+            current_app.logger.exception('No se pudo cargar el cliente inicial')
+            return "No se pudo cargar el cliente.", 500
 
     return render_template(
         'nuevo_vehiculo.html',
@@ -190,8 +268,9 @@ def lista_vehiculos():
         cursor.close()
         conn.close()
         return render_template('vehiculos.html', vehiculos=vehiculos, busqueda=busqueda)
-    except Exception as e:
-        return f"Error al cargar los vehículos: {e}", 500
+    except Exception:
+        current_app.logger.exception('No se pudo cargar la lista de vehículos')
+        return "No se pudo cargar la lista de vehículos.", 500
 
 
 @vehiculos_bp.route('/<int:vehiculo_id>/editar', methods=['GET', 'POST'])
@@ -257,8 +336,9 @@ def editar_vehiculo(vehiculo_id):
         vehiculo = cursor.fetchone()
         cursor.close()
         conn.close()
-    except Exception as e:
-        return f"Error al editar el vehículo: {e}", 500
+    except Exception:
+        current_app.logger.exception('No se pudo editar el vehículo')
+        return "No se pudo cargar o guardar el vehículo.", 500
     if not vehiculo:
         abort(404)
     return render_template('editar_vehiculo.html', vehiculo=vehiculo)
@@ -295,14 +375,15 @@ def eliminar_vehiculo(vehiculo_id):
                 flash('No se encontró el vehículo.', 'error')
         cursor.close()
         conn.close()
-    except Exception as e:
+    except Exception:
         if conn:
             conn.rollback()
         if cursor:
             cursor.close()
         if conn:
             conn.close()
-        return f"Error al eliminar el vehículo: {e}", 500
+        current_app.logger.exception('No se pudo eliminar el vehículo')
+        return "No se pudo eliminar el vehículo.", 500
     return redirect(url_for('vehiculos.lista_vehiculos'))
 
 
@@ -337,5 +418,10 @@ def buscar_vehiculo_por_chapa():
         cursor.close()
         conn.close()
         return {'vehiculos': vehiculos, 'coincidencia_exacta': coincidencia_exacta}
-    except Exception as e:
-        return {'error': str(e), 'vehiculos': [], 'coincidencia_exacta': False}, 500
+    except Exception:
+        current_app.logger.exception('No se pudo buscar el vehículo por chapa')
+        return {
+            'error': 'No se pudo realizar la búsqueda.',
+            'vehiculos': [],
+            'coincidencia_exacta': False
+        }, 500

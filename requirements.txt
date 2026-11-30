@@ -1,0 +1,4 @@
+Flask==3.1.2
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+waitress>=3.0,<4.0

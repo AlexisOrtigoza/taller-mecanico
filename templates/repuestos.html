@@ -3,25 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestión de Repuestos - Taller Mecánico</title>
+    <title>Inventario - Taller Mecánico</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
-
-    <div class="container mt-5" style="max-width: 900px;">
+    {% include '_session_controls.html' %}
+    <main class="container py-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2>📦 Inventario de Repuestos y Materiales</h2>
+            <h2>Inventario de productos y servicios</h2>
             <a href="{{ url_for('main.dashboard') }}" class="btn btn-secondary">Volver al Dashboard</a>
         </div>
 
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% for categoria, mensaje in mensajes %}
+                <div class="alert alert-{{ categoria }} alert-dismissible fade show" role="alert">
+                    {{ mensaje }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                </div>
+            {% endfor %}
+        {% endwith %}
         {% if error %}
             <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
+        {% if nombres_duplicados and not solo_lectura %}
+            <div class="alert alert-warning" role="alert">
+                Hay productos con el mismo nombre (ignorando mayúsculas y espacios externos).
+                No se fusionaron para preservar el stock y el historial; edita el nombre de una de las filas:
+                {% for duplicado in nombres_duplicados %}
+                    <div>{{ duplicado[0] }} — IDs {{ duplicado[1]|join(', ') }}</div>
+                {% endfor %}
+            </div>
         {% endif %}
 
         <form method="GET" class="card card-body shadow-sm mb-4">
             <div class="row g-2">
                 <div class="col-md-9">
-                    <input type="search" name="buscar" class="form-control" value="{{ busqueda or '' }}" placeholder="Buscar repuesto">
+                    <label for="buscar" class="visually-hidden">Buscar repuesto</label>
+                    <input type="search" id="buscar" name="buscar" class="form-control"
+                           value="{{ busqueda or '' }}" placeholder="Buscar repuesto">
                 </div>
                 <div class="col-md-3 d-grid">
                     <button type="submit" class="btn btn-dark">Buscar</button>
@@ -29,79 +48,451 @@
             </div>
         </form>
 
-        <!-- Fila con dos columnas: Formulario a la izquierda, Tabla a la derecha -->
-        <div class="row">
-            <!-- Formulario para agregar repuesto -->
-            <div class="col-md-4 mb-4">
-                <div class="card shadow-sm">
+        {% if not solo_lectura %}
+        <div class="row g-4 mb-4">
+            <div class="col-lg-4">
+                <section class="card shadow-sm h-100">
                     <div class="card-header bg-dark text-white">
-                        <h5 class="mb-0">Nuevo Repuesto</h5>
+                        <h5 class="mb-0">Nuevo producto o servicio</h5>
                     </div>
                     <div class="card-body">
                         <form action="{{ url_for('repuestos.gestionar_repuestos') }}" method="POST">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="buscar" value="{{ busqueda }}">
                             <div class="mb-3">
-                                <label for="nombre" class="form-label">Nombre del Repuesto *</label>
-                                <input type="text" class="form-control" id="nombre" name="nombre" required placeholder="Ej: Filtro de aceite">
+                                <label for="nombre" class="form-label">Nombre *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre"
+                                       maxlength="150" required placeholder="Ej.: Filtro de aceite">
                             </div>
                             <div class="mb-3">
-                                <label for="precio_unitario" class="form-label">Precio Unitario (Gs.) *</label>
-                                <input type="number" step="0.01" min="0" class="form-control" id="precio_unitario" name="precio_unitario" required placeholder="45000">
+                                <label for="descripcion" class="form-label">Detalles</label>
+                                <textarea class="form-control" id="descripcion" name="descripcion"
+                                          rows="2" maxlength="500"></textarea>
                             </div>
                             <div class="mb-3">
-                                <label for="stock_actual" class="form-label">Stock Inicial *</label>
-                                <input type="number" min="0" step="1" class="form-control" id="stock_actual" name="stock_actual" required placeholder="10">
+                                <label for="precio_unitario" class="form-label">Precio de venta (Gs.) *</label>
+                                <input type="number" step="0.01" min="0" class="form-control"
+                                       id="precio_unitario" name="precio_unitario" required placeholder="45000">
                             </div>
-                            <button type="submit" class="btn btn-success w-100">Guardar Repuesto</button>
+                            <p class="form-text">El stock se ingresa mediante una compra asociada a un proveedor.</p>
+                            <button type="submit" class="btn btn-success w-100">Guardar repuesto</button>
                         </form>
                     </div>
-                </div>
+                </section>
             </div>
 
-            <!-- Listado de repuestos actuales -->
-            <div class="col-md-8">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-secondary text-white">
-                        <h5 class="mb-0">Listado en Stock</h5>
-                    </div>
+            <div class="col-lg-4">
+                <section class="card shadow-sm h-100">
+                    <div class="card-header bg-primary text-white"><h5 class="mb-0">Nuevo proveedor</h5></div>
                     <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-striped table-hover align-middle">
-                                <thead class="table-dark">
-                                    <tr>
-                                        <th>ID</th>
-                                        <th>Nombre</th>
-                                        <th>Precio Unitario</th>
-                                        <th>Stock</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {% for r in repuestos %}
-                                    <tr>
-                                        <td>#{{ r[0] }}</td>
-                                        <td>{{ r[1] }}</td>
-                                        <td>Gs. {{ r[3] }}</td>
+                        <form action="{{ url_for('repuestos.registrar_proveedor') }}" method="POST">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="buscar" value="{{ busqueda }}">
+                            <div class="mb-3">
+                                <label for="proveedor_nombre" class="form-label">Nombre *</label>
+                                <input type="text" class="form-control" id="proveedor_nombre" name="nombre"
+                                       maxlength="150" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="proveedor_telefono" class="form-label">Teléfono</label>
+                                <input type="text" class="form-control" id="proveedor_telefono" name="telefono"
+                                       maxlength="40">
+                            </div>
+                            <div class="mb-3">
+                                <label for="proveedor_ruc" class="form-label">RUC</label>
+                                <input type="text" class="form-control" id="proveedor_ruc" name="ruc" maxlength="40">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Guardar proveedor</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+
+            <div class="col-lg-4">
+                <section class="card shadow-sm h-100">
+                    <div class="card-header bg-success text-white"><h5 class="mb-0">Registrar compra / entrada</h5></div>
+                    <div class="card-body">
+                        <form action="{{ url_for('repuestos.registrar_entrada_stock') }}" method="POST" id="entrada-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <input type="hidden" name="buscar" value="{{ busqueda }}">
+                            <div class="mb-3">
+                                <label for="proveedor_id" class="form-label">Proveedor *</label>
+                                <select class="form-select" id="proveedor_id" name="proveedor_id" required>
+                                    <option value="">Selecciona un proveedor</option>
+                                    {% for proveedor in proveedores %}
+                                        <option value="{{ proveedor[0] }}">{{ proveedor[1] }}</option>
+                                    {% endfor %}
+                                </select>
+                                {% if not proveedores %}
+                                    <div class="form-text">Registra un proveedor antes de cargar stock.</div>
+                                {% endif %}
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label for="fecha" class="form-label">Fecha de compra (referencia)</label>
+                                    <input type="date" class="form-control" id="fecha" name="fecha">
+                                </div>
+                                <div class="col-6">
+                                    <label for="referencia" class="form-label">Factura / referencia</label>
+                                    <input type="text" class="form-control" id="referencia" name="referencia"
+                                           maxlength="120">
+                                </div>
+                            </div>
+                            <p class="form-text">
+                                El reporte de movimientos usa la fecha y hora en que se registra la entrada.
+                            </p>
+                            <div id="lineas-compra">
+                                <div class="compra-linea border rounded p-2 mb-2">
+                                    <label class="form-label">Repuesto *</label>
+                                    <div class="row g-2">
+                                        <div class="col-12">
+                                            <select class="form-select" name="repuesto_id[]" required>
+                                                <option value="">Selecciona repuesto</option>
+                                                {% for repuesto in repuestos_para_entrada %}
+                                                    <option value="{{ repuesto[0] }}">{{ repuesto[1] }} (stock: {{ repuesto[2] }})</option>
+                                                {% endfor %}
+                                            </select>
+                                        </div>
+                                        <div class="col-5">
+                                            <label class="form-label">Cantidad *</label>
+                                            <input type="number" class="form-control" name="cantidad[]" min="1"
+                                                   step="1" required placeholder="Unidades">
+                                        </div>
+                                        <div class="col-7">
+                                            <label class="form-label">Costo unitario (Gs.)</label>
+                                            <input type="number" class="form-control" name="costo_unitario[]"
+                                                   min="0" step="0.01" placeholder="Opcional">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="agregar-linea">
+                                Agregar otro repuesto
+                            </button>
+                            <button type="submit" class="btn btn-success w-100" {% if not proveedores or not repuestos_para_entrada %}disabled{% endif %}>
+                                Guardar compra y actualizar stock
+                            </button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-header bg-warning"><h5 class="mb-0">Ajuste manual de stock</h5></div>
+            <div class="card-body">
+                <form action="{{ url_for('repuestos.ajustar_stock') }}" method="POST" class="row g-2 align-items-end">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="col-md-4">
+                        <label for="ajuste-repuesto" class="form-label">Repuesto *</label>
+                        <select id="ajuste-repuesto" name="repuesto_id" class="form-select" required>
+                            <option value="">Selecciona un repuesto</option>
+                            {% for repuesto in repuestos_para_entrada %}
+                                <option value="{{ repuesto[0] }}">{{ repuesto[1] }} (stock: {{ repuesto[2] }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="ajuste-operacion" class="form-label">Operación *</label>
+                        <select id="ajuste-operacion" name="operacion" class="form-select" required>
+                            <option value="sumar">Sumar</option>
+                            <option value="restar">Restar</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="ajuste-cantidad" class="form-label">Cantidad *</label>
+                        <input id="ajuste-cantidad" type="number" name="cantidad" class="form-control"
+                               min="1" step="1" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="ajuste-motivo" class="form-label">Motivo *</label>
+                        <input id="ajuste-motivo" type="text" name="motivo" class="form-control"
+                               maxlength="200" required placeholder="Ej.: conteo físico">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-warning">Registrar ajuste</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">{{ 'Catálogo y existencias actuales' if solo_lectura else 'Productos y servicios' }}</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre</th>
+                                <th>Detalles</th>
+                                <th>Stock</th>
+                                <th>Precio de venta (Gs.)</th>
+                                {% if not solo_lectura %}<th>Guardar / motivo de ajuste</th>{% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for repuesto in repuestos %}
+                                <tr>
+                                    <td>#{{ repuesto[0] }}</td>
+                                    {% if solo_lectura %}
+                                        <td>{{ repuesto[1] }}</td>
+                                        <td>{{ repuesto[4] or '—' }}</td>
                                         <td>
-                                            {% if r[2] > 3 %}
-                                                <span class="badge bg-success">{{ r[2] }} unidades</span>
-                                            {% else %}
-                                                <span class="badge bg-danger">Bajo stock: {{ r[2] }}</span>
-                                            {% endif %}
+                                            {{ repuesto[2] }}
+                                            {% if repuesto[2] <= 3 %}<span class="badge bg-danger">Bajo stock</span>{% endif %}
+                                        </td>
+                                        <td>{{ '{:,.0f}'.format(repuesto[3]) }}</td>
+                                    {% else %}
+                                    <td>
+                                        <input form="editar-repuesto-{{ repuesto[0] }}" type="text" name="nombre"
+                                               class="form-control form-control-sm" value="{{ repuesto[1] }}"
+                                               maxlength="150" required aria-label="Nombre del producto">
+                                    </td>
+                                    <td>
+                                        <textarea form="editar-repuesto-{{ repuesto[0] }}" name="descripcion"
+                                                  class="form-control form-control-sm" rows="2" maxlength="500"
+                                                  aria-label="Detalles del producto">{{ repuesto[4] }}</textarea>
+                                    </td>
+                                    <td>
+                                        <input form="editar-repuesto-{{ repuesto[0] }}" type="number" name="stock_actual"
+                                               class="form-control form-control-sm" value="{{ repuesto[2] }}"
+                                               min="0" step="1" required aria-label="Stock actual">
+                                        {% if repuesto[2] <= 3 %}
+                                            <span class="badge bg-danger">Bajo stock</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <input form="editar-repuesto-{{ repuesto[0] }}" type="number"
+                                               name="precio_unitario" class="form-control form-control-sm"
+                                               value="{{ repuesto[3] }}" min="0" step="0.01" required
+                                               aria-label="Precio de venta">
+                                    </td>
+                                    <td>
+                                        <form id="editar-repuesto-{{ repuesto[0] }}"
+                                              action="{{ url_for('repuestos.actualizar_repuesto', repuesto_id=repuesto[0]) }}"
+                                              method="POST" class="d-grid gap-2">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                            <input type="hidden" name="buscar" value="{{ busqueda }}">
+                                            <input type="text" name="motivo_ajuste" class="form-control form-control-sm"
+                                                   maxlength="200" placeholder="Motivo si cambia el stock"
+                                                   aria-label="Motivo del ajuste de stock">
+                                            <button type="submit" class="btn btn-outline-primary btn-sm">
+                                                Guardar cambios
+                                            </button>
+                                        </form>
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="{{ 5 if solo_lectura else 6 }}" class="text-center text-muted py-4">
+                                    No hay repuestos registrados que coincidan con la búsqueda.
+                                </td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if not solo_lectura %}
+                    <p class="text-muted small mb-0">
+                        Cambiar el precio del catálogo no modifica el precio guardado en órdenes ya registradas.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if not solo_lectura %}
+        <section class="card shadow-sm mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">Reporte de stock por período</h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" class="row g-2 align-items-end mb-3">
+                    <div class="col-md-3">
+                        <label for="reporte-desde" class="form-label">Desde (incluido)</label>
+                        <input id="reporte-desde" type="datetime-local" name="desde" class="form-control"
+                               value="{{ desde }}" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="reporte-hasta" class="form-label">Hasta (excluido)</label>
+                        <input id="reporte-hasta" type="datetime-local" name="hasta" class="form-control"
+                               value="{{ hasta }}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="reporte-repuesto" class="form-label">Repuesto</label>
+                        <select id="reporte-repuesto" name="repuesto_id" class="form-select">
+                            <option value="">Todos los repuestos</option>
+                            {% for repuesto in repuestos_para_entrada %}
+                                <option value="{{ repuesto[0] }}"
+                                    {% if repuesto_id_reportado == repuesto[0]|string %}selected{% endif %}>
+                                    {{ repuesto[1] }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-primary">Consultar</button>
+                    </div>
+                </form>
+                <p class="form-text">
+                    El inicio se incluye y el fin se excluye. Las horas corresponden a la zona horaria configurada
+                    en la base de datos.
+                </p>
+                {% if historial_desde %}
+                    <p class="form-text">
+                        El historial confiable comienza el {{ historial_desde.strftime('%d/%m/%Y %H:%M') }}.
+                        El saldo inicial anterior a esa fecha es una referencia de migración, no un registro histórico.
+                    </p>
+                {% endif %}
+                {% if resumen_stock %}
+                    <div class="table-responsive mb-4">
+                        <table class="table table-striped align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Repuesto</th>
+                                    <th>Saldo inicial</th>
+                                    <th>Entradas</th>
+                                    <th>Salidas</th>
+                                    <th>Ajustes netos</th>
+                                    <th>Saldo inicial migrado</th>
+                                    <th>Saldo final</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for fila in resumen_stock %}
+                                    <tr>
+                                        <td>{{ fila[1] }}</td>
+                                        <td>{{ fila[2] }}</td>
+                                        <td>{{ fila[3] }}</td>
+                                        <td>{{ fila[4] }}</td>
+                                        <td>{{ fila[5] }}</td>
+                                        <td>{{ fila[6] }}</td>
+                                        <td><strong>{{ fila[7] }}</strong></td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% elif desde and hasta %}
+                    <p class="text-muted">No hay repuestos que coincidan con los filtros seleccionados.</p>
+                {% else %}
+                    <p class="text-muted">Indica un rango para ver saldos y movimientos del período.</p>
+                {% endif %}
+
+                {% if movimientos %}
+                    <h6>Detalle de movimientos</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Fecha y hora</th>
+                                    <th>Repuesto</th>
+                                    <th>Tipo</th>
+                                    <th>Cantidad</th>
+                                    <th>Motivo / referencia</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for movimiento in movimientos %}
+                                    <tr>
+                                        <td>{{ movimiento[0].strftime('%d/%m/%Y %H:%M') }}</td>
+                                        <td>{{ movimiento[1] }}</td>
+                                        <td>{{ movimiento[2] }}</td>
+                                        <td>{{ movimiento[3] }}</td>
+                                        <td>
+                                            {{ movimiento[4] or movimiento[7] or '—' }}
+                                            {% if movimiento[5] %} · Compra #{{ movimiento[5] }}{% endif %}
+                                            {% if movimiento[6] %} · Orden #{{ movimiento[6] }}{% endif %}
                                         </td>
                                     </tr>
-                                    {% else %}
-                                    <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">No hay repuestos registrados en el inventario.</td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="card shadow-sm">
+            <div class="card-header bg-dark text-white"><h5 class="mb-0">Entradas de stock recientes</h5></div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Proveedor</th>
+                                <th>Referencia</th>
+                                <th>Repuestos</th>
+                                <th>Unidades</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entrada in entradas_stock %}
+                                <tr>
+                                    <td>{{ entrada[1].strftime('%d/%m/%Y') }}</td>
+                                    <td>{{ entrada[2] }}</td>
+                                    <td>{{ entrada[3] or '—' }}</td>
+                                    <td>{{ entrada[6] or '—' }}</td>
+                                    <td>{{ entrada[5] }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">
+                                    Todavía no hay entradas de stock registradas.
+                                </td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+    </main>
+
+    {% if not solo_lectura %}
+    <template id="linea-compra-template">
+        <div class="compra-linea border rounded p-2 mb-2">
+            <div class="d-flex justify-content-between align-items-center">
+                <label class="form-label">Repuesto *</label>
+                <button type="button" class="btn btn-link btn-sm text-danger quitar-linea">Quitar</button>
+            </div>
+            <div class="row g-2">
+                <div class="col-12">
+                    <select class="form-select" name="repuesto_id[]" required>
+                        <option value="">Selecciona repuesto</option>
+                        {% for repuesto in repuestos_para_entrada %}
+                            <option value="{{ repuesto[0] }}">{{ repuesto[1] }} (stock: {{ repuesto[2] }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-5">
+                    <label class="form-label">Cantidad *</label>
+                    <input type="number" class="form-control" name="cantidad[]" min="1" step="1"
+                           required placeholder="Unidades">
+                </div>
+                <div class="col-7">
+                    <label class="form-label">Costo unitario (Gs.)</label>
+                    <input type="number" class="form-control" name="costo_unitario[]" min="0"
+                           step="0.01" placeholder="Opcional">
                 </div>
             </div>
         </div>
-    </div>
+    </template>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const lineasCompra = document.getElementById('lineas-compra');
+        document.getElementById('agregar-linea').addEventListener('click', () => {
+            lineasCompra.appendChild(document.getElementById('linea-compra-template').content.cloneNode(true));
+        });
+        lineasCompra.addEventListener('click', (event) => {
+            if (event.target.closest('.quitar-linea')) {
+                event.target.closest('.compra-linea').remove();
+            }
+        });
+    </script>
+    {% endif %}
 </body>
 </html>

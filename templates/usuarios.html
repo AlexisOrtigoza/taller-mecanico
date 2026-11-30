@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal - Taller Mecánico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {% include '_session_controls.html' %}
+    <main class="container py-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1 class="h2">Cuentas del personal</h1>
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-secondary">Volver al panel</a>
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ 'success' if category == 'success' else 'danger' }}" role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+        {% if error %}
+            <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
+        {% if temporary_password %}
+            <section class="alert alert-warning" role="alert">
+                <h2 class="h5">Contraseña temporal (se muestra solo ahora)</h2>
+                <p>Entrégala al usuario por un canal seguro. Se le pedirá cambiarla al iniciar sesión.</p>
+                <code class="fs-5 user-select-all">{{ temporary_password }}</code>
+            </section>
+        {% endif %}
+
+        <section class="card shadow-sm mb-4">
+            <div class="card-header bg-dark text-white"><h2 class="h5 mb-0">Registrar personal</h2></div>
+            <div class="card-body">
+                <form action="{{ url_for('usuarios.nuevo_usuario') }}" method="POST" class="row g-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="col-md-4">
+                        <label for="nombre_completo" class="form-label">Nombre completo</label>
+                        <input id="nombre_completo" name="nombre_completo" class="form-control"
+                               maxlength="120" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="nombre_usuario" class="form-label">Usuario para iniciar sesión</label>
+                        <input id="nombre_usuario" name="nombre_usuario" class="form-control"
+                               minlength="3" maxlength="80" pattern="[a-zA-Z0-9._-]+"
+                               autocomplete="off" required>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="rol" class="form-label">Rol</label>
+                        <select id="rol" name="rol" class="form-select" required>
+                            <option value="admin">Administrador</option>
+                            <option value="cajero">Cajero</option>
+                            <option value="mecanico">Mecánico</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end">
+                        <button class="btn btn-primary w-100" type="submit">Crear cuenta</button>
+                    </div>
+                </form>
+                <p class="form-text mb-0 mt-2">
+                    Se generará una contraseña temporal aleatoria que deberá cambiarse en el primer acceso.
+                </p>
+            </div>
+        </section>
+
+        <section class="card shadow-sm">
+            <div class="card-header bg-secondary text-white"><h2 class="h5 mb-0">Personal registrado</h2></div>
+            <div class="table-responsive">
+                <table class="table table-striped align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Nombre y usuario</th>
+                            <th>Rol</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for usuario in usuarios %}
+                            <tr>
+                                <td>
+                                    <form id="actualizar-{{ usuario.id }}"
+                                          action="{{ url_for('usuarios.actualizar_usuario_route', usuario_id=usuario.id) }}"
+                                          method="POST">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    </form>
+                                    <input form="actualizar-{{ usuario.id }}" name="nombre_completo"
+                                           class="form-control form-control-sm mb-1"
+                                           value="{{ usuario.nombre_completo }}" maxlength="120" required
+                                           aria-label="Nombre completo">
+                                    <span class="text-muted small">@{{ usuario.nombre_usuario }}</span>
+                                    {% if usuario.debe_cambiar_password %}
+                                        <span class="badge text-bg-warning">Debe cambiar contraseña</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <select form="actualizar-{{ usuario.id }}" name="rol"
+                                            class="form-select form-select-sm" aria-label="Rol">
+                                        <option value="admin" {% if usuario.rol == 'admin' %}selected{% endif %}>Administrador</option>
+                                        <option value="cajero" {% if usuario.rol == 'cajero' %}selected{% endif %}>Cajero</option>
+                                        <option value="mecanico" {% if usuario.rol == 'mecanico' %}selected{% endif %}>Mecánico</option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <div class="form-check">
+                                        <input form="actualizar-{{ usuario.id }}" class="form-check-input"
+                                               type="checkbox" name="activo" id="activo-{{ usuario.id }}"
+                                               {% if usuario.activo %}checked{% endif %}>
+                                        <label class="form-check-label" for="activo-{{ usuario.id }}">
+                                            {{ 'Activa' if usuario.activo else 'Desactivada' }}
+                                        </label>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <button form="actualizar-{{ usuario.id }}" class="btn btn-outline-primary btn-sm"
+                                                type="submit">Guardar</button>
+                                        {% if usuario.activo %}
+                                            <form action="{{ url_for('usuarios.restablecer_password_route', usuario_id=usuario.id) }}"
+                                                  method="POST">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                                <button class="btn btn-outline-warning btn-sm" type="submit">
+                                                    Restablecer contraseña
+                                                </button>
+                                            </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">No hay cuentas registradas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

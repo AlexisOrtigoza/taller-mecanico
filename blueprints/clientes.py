@@ -1,8 +1,47 @@
-from flask import Blueprint, render_template, request, redirect, url_for, abort, flash
+from flask import Blueprint, current_app, render_template, request, redirect, url_for, abort, flash
 from db import obtener_conexion
 from psycopg2.extras import RealDictCursor
 
 clientes_bp = Blueprint('clientes', __name__)
+
+@clientes_bp.route('/nuevo-rapido', methods=['POST'])
+def nuevo_cliente_rapido():
+    cedula = request.form.get('cedula', '').strip()
+    nombre = request.form.get('nombre', '').strip()
+    apellido = request.form.get('apellido', '').strip()
+    telefono = request.form.get('telefono', '').strip()
+
+    if not cedula or not nombre or not apellido or not telefono:
+        return {'error': 'Completa la C.I., nombre, apellido y teléfono del cliente.'}, 400
+
+    conn = None
+    cursor = None
+    try:
+        conn = obtener_conexion()
+        cursor = conn.cursor(cursor_factory=RealDictCursor)
+        cursor.execute("SELECT id FROM clientes WHERE cedula = %s LIMIT 1", (cedula,))
+        if cursor.fetchone():
+            return {'error': 'Ya existe un cliente con esa C.I. Búscalo y selecciónalo.'}, 409
+
+        cursor.execute("""
+            INSERT INTO clientes (cedula, nombre, apellido, telefono)
+            VALUES (%s, %s, %s, %s)
+            RETURNING id, cedula, nombre, apellido, telefono
+        """, (cedula, nombre, apellido, telefono))
+        cliente = cursor.fetchone()
+        conn.commit()
+        return {'cliente': cliente}
+    except Exception:
+        if conn:
+            conn.rollback()
+        current_app.logger.exception('No se pudo registrar el cliente desde la orden')
+        return {'error': 'No se pudo registrar el cliente. Intenta nuevamente.'}, 500
+    finally:
+        if cursor:
+            cursor.close()
+        if conn:
+            conn.close()
+
 
 @clientes_bp.route('/')
 def lista_clientes():
@@ -38,8 +77,9 @@ def lista_clientes():
         cursor.close()
         conn.close()
         return render_template('clientes.html', clientes=clientes, busqueda=busqueda)
-    except Exception as e:
-        return f"Error al cargar los clientes: {e}", 500
+    except Exception:
+        current_app.logger.exception('No se pudo cargar la lista de clientes')
+        return "No se pudo cargar la lista de clientes.", 500
 
 
 @clientes_bp.route('/nuevo', methods=['GET', 'POST'])
@@ -119,11 +159,12 @@ def nuevo_cliente():
                     volver_a_orden='1' if volver_a_orden else None
                 ))
             return redirect(url_for('main.dashboard'))
-        except Exception as e:
+        except Exception:
+            current_app.logger.exception('No se pudo registrar el cliente')
             return render_template(
                 'nuevo_cliente.html',
                 **contexto_formulario,
-                error=f"Error al registrar: {e}"
+                error="No se pudo registrar el cliente. Verifica los datos e intenta nuevamente."
             )
             
     return render_template('nuevo_cliente.html', **contexto_formulario)
@@ -185,8 +226,9 @@ def editar_cliente(cliente_id):
         cliente = cursor.fetchone()
         cursor.close()
         conn.close()
-    except Exception as e:
-        return f"Error al editar el cliente: {e}", 500
+    except Exception:
+        current_app.logger.exception('No se pudo editar el cliente')
+        return "No se pudo cargar o guardar el cliente.", 500
     if not cliente:
         abort(404)
     return render_template('editar_cliente.html', cliente=cliente)
@@ -239,12 +281,13 @@ def eliminar_cliente(cliente_id):
             flash('Cliente eliminado. Los vehículos asociados se conservaron.', 'success')
         cursor.close()
         conn.close()
-    except Exception as e:
+    except Exception:
         if conn:
             conn.rollback()
         if cursor:
             cursor.close()
         if conn:
             conn.close()
-        return f"Error al eliminar el cliente: {e}", 500
+        current_app.logger.exception('No se pudo eliminar el cliente')
+        return "No se pudo eliminar el cliente.", 500
     return redirect(url_for('clientes.lista_clientes'))

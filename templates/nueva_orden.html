@@ -29,8 +29,9 @@
     </style>
 </head>
 <body class="bg-light">
+    {% include '_session_controls.html' %}
 
-    <div class="container mt-4 mb-5" style="max-width: 950px;">
+    <div class="container mt-4 mb-5" style="max-width: 1320px;">
         <div class="card shadow-sm">
             <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
                 <h4 class="mb-0">🔧 Registrar Nueva Orden de Trabajo</h4>
@@ -44,91 +45,188 @@
 
                 <form action="{{ url_for('ordenes.nueva_orden') }}" method="POST">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="vehiculo_id" id="vehiculo_id">
-                    <input type="hidden" name="cliente_id" id="cliente_id">
+                    <input type="hidden" name="modo_busqueda" id="modo-busqueda-input" value="{{ modo_busqueda_inicial }}">
+                    <input type="hidden" name="vehiculo_id" id="vehiculo_id" value="{{ vehiculo_id_inicial or '' }}">
+                    <input type="hidden" name="cliente_id" id="cliente_id" value="{{ cliente_id_inicial or '' }}">
 
-                    <h5 class="text-primary mb-3">1. Identificación del ingreso</h5>
-                    <ul class="nav nav-pills mb-3" id="busqueda-tabs">
-                        <li class="nav-item">
-                            <button type="button" class="nav-link active" data-modo="ci">Buscar por C.I.</button>
-                        </li>
-                        <li class="nav-item">
-                            <button type="button" class="nav-link" data-modo="chapa">Buscar por chapa</button>
-                        </li>
-                    </ul>
-
+                    <h5 class="text-primary mb-3">1. Cliente y vehículo</h5>
                     <div class="row g-3">
-                        <div class="col-md-8">
-                            <label for="busqueda-ingreso" class="form-label fw-bold" id="label-busqueda">Número de documento</label>
-                            <input type="search" class="form-control form-control-lg" id="busqueda-ingreso"
-                                   autocomplete="off" placeholder="Escribe la C.I. del cliente">
-                            <div id="cliente-seleccionado" class="alert alert-info mt-2 mb-0 d-none d-flex justify-content-between align-items-center gap-2" role="status">
-                                <span id="cliente-seleccionado-texto"></span>
-                                <button type="button" class="btn btn-outline-primary btn-sm flex-shrink-0 d-none" id="cambiar-cliente">Cambiar cliente</button>
-                            </div>
-                            <div id="lista-resultados" class="list-group mt-2"></div>
-                            <div id="cliente-para-chapa" class="card mt-3 d-none">
-                                <div class="card-header bg-info-subtle fw-bold">Asociar un cliente a esta orden (opcional)</div>
+                        <div class="col-lg-6">
+                            <section class="card h-100">
+                                <div class="card-header bg-primary text-white">Cliente de esta orden</div>
                                 <div class="card-body">
-                                    <label for="buscar-cliente-chapa" class="form-label">Buscar por C.I. o nombre</label>
-                                    <input type="search" class="form-control" id="buscar-cliente-chapa"
-                                           autocomplete="off" placeholder="Escribe para buscar un cliente">
-                                    <div id="lista-clientes-chapa" class="list-group mt-2"></div>
-                                    <div class="d-flex flex-wrap gap-2 mt-3">
-                                        <a class="btn btn-outline-primary btn-sm" id="registrar-cliente-chapa"
-                                           href="{{ url_for('clientes.nuevo_cliente', volver_a_orden='1', retorno_chapa='1') }}">+ Registrar cliente nuevo</a>
-                                        <button type="button" class="btn btn-outline-secondary btn-sm d-none" id="quitar-cliente-chapa">Quitar cliente</button>
+                                    <label for="busqueda-ingreso" class="form-label fw-bold" id="label-busqueda">
+                                        Buscar por C.I. o nombre
+                                    </label>
+                                    <input type="search" class="form-control" id="busqueda-ingreso"
+                                           name="busqueda_ingreso" autocomplete="off"
+                                           placeholder="Escribe la C.I. o el nombre"
+                                           value="{{ busqueda_inicial or '' }}">
+                                    <div id="cliente-seleccionado"
+                                         class="alert alert-info mt-2 mb-0 d-none d-flex justify-content-between align-items-center gap-2"
+                                         role="status">
+                                        <span id="cliente-seleccionado-texto"></span>
+                                        <button type="button" class="btn btn-outline-primary btn-sm flex-shrink-0"
+                                                id="cambiar-cliente">Cambiar</button>
+                                    </div>
+                                    <div id="lista-resultados" class="list-group mt-2"></div>
+                                    <div id="cliente-rapido" class="card border-primary mt-3 d-none">
+                                        <div class="card-header bg-primary-subtle fw-bold">
+                                            Registrar cliente sin salir de la orden
+                                        </div>
+                                        <div class="card-body">
+                                            <div id="form-cliente-rapido">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" disabled>
+                                                <div class="row g-2">
+                                                    <div class="col-md-6">
+                                                        <label for="cliente-rapido-cedula" class="form-label">C.I. *</label>
+                                                        <input type="text" class="form-control" id="cliente-rapido-cedula"
+                                                               name="cedula" required disabled>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label for="cliente-rapido-telefono" class="form-label">Teléfono *</label>
+                                                        <input type="text" class="form-control" id="cliente-rapido-telefono"
+                                                               name="telefono" required disabled>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label for="cliente-rapido-nombre" class="form-label">Nombre *</label>
+                                                        <input type="text" class="form-control" id="cliente-rapido-nombre"
+                                                               name="nombre" required disabled>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label for="cliente-rapido-apellido" class="form-label">Apellido *</label>
+                                                        <input type="text" class="form-control" id="cliente-rapido-apellido"
+                                                               name="apellido" required disabled>
+                                                    </div>
+                                                </div>
+                                                <div id="cliente-rapido-error" class="text-danger mt-2" role="alert"></div>
+                                                <div class="d-flex gap-2 mt-3">
+                                                    <button type="button" class="btn btn-primary btn-sm"
+                                                            id="guardar-cliente-rapido" disabled>
+                                                        Guardar y seleccionar
+                                                    </button>
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                                                            id="cancelar-cliente-rapido" disabled>Cancelar</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm mt-3"
+                                            id="btn-sin-registro">Continuar sin cliente registrado</button>
+                                </div>
+                            </section>
+                        </div>
+                        <div class="col-lg-6">
+                            <section class="card h-100">
+                                <div class="card-header bg-success text-white">Vehículo de esta orden</div>
+                                <div class="card-body">
+                                    <div id="datos-sin-registro" class="card border-0">
+                                        <div class="mb-3">
+                                            <label for="chapa" class="form-label fw-bold">Buscar por chapa *</label>
+                                            <input type="search" class="form-control" id="chapa" name="chapa"
+                                                   autocomplete="off" placeholder="Ej.: ABC 123"
+                                                   value="{{ vehiculo_nuevo.chapa or chapa_inicial or '' }}">
+                                            <div class="form-text">
+                                                Selecciona un vehículo existente o completa sus datos para registrarlo.
+                                            </div>
+                                            <div id="resultados-chapa-orden" class="list-group mt-2"></div>
+                                            <div id="estado-chapa-orden" class="mt-2" role="status"></div>
+                                        </div>
+                                        <div id="detalle-vehiculo-nuevo"
+                                             class="{% if not vehiculo_nuevo_inicial %}d-none{% endif %}">
+                                            <div class="row g-2">
+                                                <div class="col-md-6">
+                                                    <label for="marca" class="form-label">Marca *</label>
+                                                    <input type="text" class="form-control" id="marca" name="marca"
+                                                           placeholder="Ej.: Toyota" required
+                                                           value="{{ vehiculo_nuevo.marca or '' }}">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label for="modelo" class="form-label">Modelo *</label>
+                                                    <input type="text" class="form-control" id="modelo" name="modelo"
+                                                           placeholder="Ej.: Hilux" required
+                                                           value="{{ vehiculo_nuevo.modelo or '' }}">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label for="anio" class="form-label">Año</label>
+                                                    <input type="number" class="form-control" id="anio" name="anio"
+                                                           min="1900" max="2100" value="{{ vehiculo_nuevo.anio or '' }}">
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <label for="kilometraje" class="form-label">Kilometraje actual *</label>
+                                                    <input type="number" class="form-control" id="kilometraje"
+                                                           name="kilometraje" min="0"
+                                                           value="{{ vehiculo_nuevo.kilometraje or '' }}">
+                                                </div>
+                                            </div>
+                                            <div id="vehiculo-inline-error" class="text-danger mt-2" role="alert"></div>
+                                            <div class="d-flex justify-content-end mt-3">
+                                                <button type="button" class="btn btn-primary btn-sm"
+                                                        id="guardar-vehiculo-inline">
+                                                    Guardar y seleccionar vehículo
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div id="vehiculo-seleccionado"
+                                         class="alert alert-success mt-2 mb-0 d-none d-flex justify-content-between align-items-center gap-2">
+                                        <span id="vehiculo-seleccionado-texto"></span>
+                                        <button type="button" class="btn btn-outline-success btn-sm flex-shrink-0"
+                                                id="cambiar-vehiculo">Cambiar</button>
+                                    </div>
+                                    <div id="kilometraje-ingreso-wrap" class="mt-3 d-none">
+                                        <label for="kilometraje_ingreso" class="form-label fw-bold">
+                                            Kilometraje actual al ingreso *
+                                        </label>
+                                        <input type="number" class="form-control" id="kilometraje_ingreso"
+                                               name="kilometraje_ingreso" min="0"
+                                               value="{{ kilometraje_ingreso_inicial or '' }}">
+                                        <div id="kilometraje-anterior" class="form-text"></div>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
-                        <div class="col-md-4 d-flex align-items-end">
-                            <button type="button" class="btn btn-outline-secondary w-100 mb-0" id="btn-sin-registro">
-                                Continuar sin registro
-                            </button>
+                            </section>
                         </div>
                     </div>
 
-                    <div id="vehiculo-seleccionado" class="alert alert-success mt-3 d-none d-flex justify-content-between align-items-center gap-2">
-                        <span id="vehiculo-seleccionado-texto"></span>
-                        <button type="button" class="btn btn-outline-success btn-sm flex-shrink-0" id="cambiar-vehiculo">Cambiar vehículo</button>
+                    <div id="cliente-para-chapa" class="card mt-3 d-none">
+                        <label for="buscar-cliente-chapa" class="form-label">Buscar cliente</label>
+                        <input type="search" class="form-control" id="buscar-cliente-chapa">
+                        <div id="lista-clientes-chapa" class="list-group mt-2"></div>
+                        <button type="button" id="registrar-cliente-chapa">Registrar cliente</button>
+                        <button type="button" id="quitar-cliente-chapa">Quitar cliente</button>
                     </div>
-                    <div id="kilometraje-ingreso-wrap" class="mt-3 d-none">
-                        <label for="kilometraje_ingreso" class="form-label fw-bold">Kilometraje al ingreso *</label>
-                        <input type="number" class="form-control" id="kilometraje_ingreso" name="kilometraje_ingreso" min="0">
-                        <div id="kilometraje-anterior" class="form-text"></div>
-                    </div>
-
-                    <div id="datos-sin-registro" class="card border-warning mt-3 d-none">
-                        <div class="card-header bg-warning-subtle fw-bold" id="titulo-datos-vehiculo">Registrar o asociar vehículo</div>
+                    <div id="vehiculo-rapido" class="card border-primary mt-3 d-none">
+                        <div class="card-header bg-primary-subtle fw-bold">Registrar vehículo sin salir de la orden</div>
                         <div class="card-body">
-                            <div class="mb-3">
-                                <label for="chapa" class="form-label fw-bold">Primero, número de chapa *</label>
-                                <input type="search" class="form-control" id="chapa" name="chapa" autocomplete="off" placeholder="Ej: ABC 123">
-                                <div class="form-text">Si ya existe, podrás asociar ese vehículo al cliente seleccionado.</div>
-                                <div id="resultados-chapa-orden" class="list-group mt-2"></div>
-                                <div id="estado-chapa-orden" class="mt-2" role="status"></div>
-                            </div>
-                            <div id="detalle-vehiculo-nuevo" class="d-none">
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="marca" class="form-label">Marca *</label>
-                                        <input type="text" class="form-control" id="marca" name="marca" placeholder="Ej: Toyota">
+                            <div id="form-vehiculo-rapido">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" disabled>
+                                <input type="hidden" name="cliente_id" id="vehiculo-rapido-cliente-id" disabled>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label for="vehiculo-rapido-chapa" class="form-label">Chapa *</label>
+                                        <input type="text" class="form-control" id="vehiculo-rapido-chapa" name="chapa" required disabled>
                                     </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="modelo" class="form-label">Modelo *</label>
-                                        <input type="text" class="form-control" id="modelo" name="modelo" placeholder="Ej: Hilux">
+                                    <div class="col-md-6">
+                                        <label for="vehiculo-rapido-marca" class="form-label">Marca *</label>
+                                        <input type="text" class="form-control" id="vehiculo-rapido-marca" name="marca" required disabled>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="vehiculo-rapido-modelo" class="form-label">Modelo *</label>
+                                        <input type="text" class="form-control" id="vehiculo-rapido-modelo" name="modelo" required disabled>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="vehiculo-rapido-anio" class="form-label">Año</label>
+                                        <input type="number" class="form-control" id="vehiculo-rapido-anio" name="anio" min="1900" max="2100" disabled>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="vehiculo-rapido-kilometraje" class="form-label">Kilometraje al ingreso *</label>
+                                        <input type="number" class="form-control" id="vehiculo-rapido-kilometraje" name="kilometraje" min="0" required disabled>
                                     </div>
                                 </div>
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="anio" class="form-label">Año</label>
-                                        <input type="number" class="form-control" id="anio" name="anio" min="1900" max="2100">
-                                    </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="kilometraje" class="form-label">Kilometraje al ingreso *</label>
-                                        <input type="number" class="form-control" id="kilometraje" name="kilometraje" min="0">
-                                    </div>
+                                <div id="vehiculo-rapido-error" class="text-danger mt-2" role="alert"></div>
+                                <div class="d-flex gap-2 mt-3">
+                                    <button type="button" class="btn btn-primary btn-sm" id="guardar-vehiculo-rapido" disabled>Guardar y seleccionar vehículo</button>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" id="cancelar-vehiculo-rapido" disabled>Cancelar</button>
                                 </div>
                             </div>
                         </div>
@@ -139,7 +237,19 @@
                     <!-- Síntoma o Diagnóstico inicial -->
                     <div class="mb-3">
                         <label for="sintoma" class="form-label fw-bold">Síntoma o Motivo de Ingreso *</label>
-                        <textarea class="form-control" id="sintoma" name="sintoma" rows="2" required placeholder="Ej: Ruido en el tren delantero y cambio de aceite"></textarea>
+                        <textarea class="form-control" id="sintoma" name="sintoma" rows="2" required placeholder="Ej: Ruido en el tren delantero y cambio de aceite">{{ sintoma_inicial or '' }}</textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label for="mecanico_id" class="form-label fw-bold">Mecánico asignado</label>
+                        <select id="mecanico_id" name="mecanico_id" class="form-select">
+                            <option value="">Dejar sin asignar</option>
+                            {% for mecanico in mecanicos %}
+                                <option value="{{ mecanico.id }}"
+                                    {% if mecanico_id_inicial == mecanico.id|string %}selected{% endif %}>
+                                    {{ mecanico.nombre_completo }}
+                                </option>
+                            {% endfor %}
+                        </select>
                     </div>
 
                     <hr class="my-4">
@@ -162,31 +272,37 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                <tr>
-                                    <td>
-                                        <select name="repuesto_id[]" class="form-select select-repuesto" required>
-                                            <option value="" disabled selected data-precio="0">Selecciona un producto o servicio...</option>
-                                            {% for r in repuestos %}
-                                                <!-- Guardamos el precio en data-precio y el nombre en data-nombre para evaluar si es mano de obra -->
-                                                <option value="{{ r[0] }}" data-precio="{{ r[3] }}" data-nombre="{{ r[1] | lower }}">
-                                                    {{ r[1] }} (Stock: {{ r[2] }} - Gs. {{ r[3] }})
-                                                </option>
-                                            {% endfor %}
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <input type="number" name="cantidad[]" class="form-control input-cantidad" min="1" step="1" value="1" required>
-                                    </td>
-                                    <td>
-                                        <input type="number" step="0.01" name="precio_unitario[]" class="form-control input-precio" value="0" readonly required>
-                                    </td>
-                                    <td>
-                                        <input type="text" class="form-control-plaintext fw-bold text-end input-subtotal" value="0" readonly>
-                                    </td>
-                                    <td class="text-center">
-                                        <button type="button" class="btn btn-danger btn-sm btn-eliminar-fila">X</button>
-                                    </td>
-                                </tr>
+                                {% for linea in lineas_orden %}
+                                    <tr>
+                                        <td>
+                                            <select name="repuesto_id[]" class="form-select select-repuesto" required>
+                                                <option value="" disabled data-precio="0"
+                                                        {% if not linea.repuesto_id %}selected{% endif %}>Selecciona un producto o servicio...</option>
+                                                {% for r in repuestos %}
+                                                    <option value="{{ r[0] }}" data-precio="{{ r[3] }}" data-nombre="{{ r[1] | lower }}"
+                                                            {% if r[0] | string == linea.repuesto_id | string %}selected{% endif %}>
+                                                        {{ r[1] }}{% if r[4] %} — {{ r[4] }}{% endif %}
+                                                        (Stock: {{ r[2] }} - Gs. {{ r[3] }})
+                                                    </option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="number" name="cantidad[]" class="form-control input-cantidad"
+                                                   min="1" step="1" value="{{ linea.cantidad }}" required>
+                                        </td>
+                                        <td>
+                                            <input type="number" step="0.01" name="precio_unitario[]"
+                                                   class="form-control input-precio" value="{{ linea.precio_unitario }}" readonly required>
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control-plaintext fw-bold text-end input-subtotal" value="0" readonly>
+                                        </td>
+                                        <td class="text-center">
+                                            <button type="button" class="btn btn-danger btn-sm btn-eliminar-fila">X</button>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
                             </tbody>
                         </table>
                     </div>
@@ -214,8 +330,11 @@
         const vehiculoInicial = {{ vehiculo_inicial|tojson }};
         const modoBusquedaInicial = {{ modo_busqueda_inicial|tojson }};
         const chapaInicial = {{ chapa_inicial|tojson }};
+        const kilometrajeIngresoInicial = {{ kilometraje_ingreso_inicial|tojson }};
+        const vehiculoNuevoInicial = {{ vehiculo_nuevo_inicial|tojson }};
 
         const inputBusqueda = document.getElementById('busqueda-ingreso');
+        const modoBusquedaInput = document.getElementById('modo-busqueda-input');
         const listaResultados = document.getElementById('lista-resultados');
         const clienteParaChapa = document.getElementById('cliente-para-chapa');
         const inputClienteChapa = document.getElementById('buscar-cliente-chapa');
@@ -238,11 +357,89 @@
         const resultadosChapaOrden = document.getElementById('resultados-chapa-orden');
         const estadoChapaOrden = document.getElementById('estado-chapa-orden');
         const detalleVehiculoNuevo = document.getElementById('detalle-vehiculo-nuevo');
+        const clienteRapido = document.getElementById('cliente-rapido');
+        const formularioClienteRapido = document.getElementById('form-cliente-rapido');
+        const vehiculoRapido = document.getElementById('vehiculo-rapido');
+        const formularioVehiculoRapido = document.getElementById('form-vehiculo-rapido');
+        let flujoClienteRapido = 'ci';
         let indiceActivo = -1;
         let clienteSeleccionado = null;
         let temporizadorChapaOrden;
         let temporizadorClienteChapa;
         let indiceVehiculoActivo = -1;
+
+        function habilitarCamposRapidos(formulario, habilitar) {
+            formulario.querySelectorAll('input, button').forEach(campo => {
+                campo.disabled = !habilitar;
+            });
+        }
+
+        function limpiarCamposRapidos(formulario) {
+            formulario.querySelectorAll('input').forEach(campo => {
+                if (campo.name !== 'csrf_token') campo.value = '';
+            });
+        }
+
+        function ocultarClienteRapido() {
+            clienteRapido.classList.add('d-none');
+            habilitarCamposRapidos(formularioClienteRapido, false);
+            limpiarCamposRapidos(formularioClienteRapido);
+            document.getElementById('cliente-rapido-error').textContent = '';
+        }
+
+        function mostrarClienteRapido(cedula, flujo) {
+            flujoClienteRapido = flujo;
+            limpiarCamposRapidos(formularioClienteRapido);
+            formularioClienteRapido.querySelector('[name="cedula"]').value = cedula;
+            document.getElementById('cliente-rapido-error').textContent = '';
+            habilitarCamposRapidos(formularioClienteRapido, true);
+            clienteRapido.classList.remove('d-none');
+            document.getElementById('cliente-rapido-nombre').focus();
+        }
+
+        function ocultarVehiculoRapido() {
+            vehiculoRapido.classList.add('d-none');
+            habilitarCamposRapidos(formularioVehiculoRapido, false);
+            limpiarCamposRapidos(formularioVehiculoRapido);
+            document.getElementById('vehiculo-rapido-error').textContent = '';
+        }
+
+        function mostrarVehiculoRapido(chapa = '') {
+            limpiarCamposRapidos(formularioVehiculoRapido);
+            formularioVehiculoRapido.querySelector('[name="csrf_token"]').value =
+                document.querySelector('input[name="csrf_token"]').value;
+            formularioVehiculoRapido.querySelector('[name="cliente_id"]').value =
+                clienteSeleccionado ? clienteSeleccionado.id : '';
+            document.getElementById('vehiculo-rapido-chapa').value = chapa;
+            document.getElementById('vehiculo-rapido-error').textContent = '';
+            habilitarCamposRapidos(formularioVehiculoRapido, true);
+            vehiculoRapido.classList.remove('d-none');
+            document.getElementById(chapa ? 'vehiculo-rapido-marca' : 'vehiculo-rapido-chapa').focus();
+        }
+
+        function datosRapidos(formulario) {
+            const datos = new URLSearchParams();
+            formulario.querySelectorAll('input[name]:not(:disabled)').forEach(campo => {
+                datos.set(campo.name, campo.value);
+            });
+            return datos;
+        }
+
+        async function enviarFormularioRapido(url, formulario) {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: datosRapidos(formulario)
+            });
+            let data;
+            try {
+                data = await response.json();
+            } catch {
+                throw new Error('El servidor devolvió una respuesta inválida al guardar.');
+            }
+            if (!response.ok) throw new Error(data.error || 'No se pudo guardar el registro.');
+            return data;
+        }
 
         function limpiarVehiculoSeleccionado() {
             vehiculoId.value = '';
@@ -258,20 +455,27 @@
             document.getElementById('kilometraje').required = false;
         }
 
-        function limpiarSeleccion() {
-            limpiarVehiculoSeleccionado();
+        function limpiarClienteSeleccionado() {
             clienteId.value = '';
             clienteSeleccionado = null;
-            indiceActivo = -1;
             clienteSeleccionadoVista.classList.add('d-none');
             clienteSeleccionadoTexto.textContent = '';
             botonCambiarCliente.classList.add('d-none');
+            botonQuitarClienteChapa.classList.add('d-none');
             inputClienteChapa.value = '';
             listaClientesChapa.replaceChildren();
-            botonQuitarClienteChapa.classList.add('d-none');
+        }
+
+        function limpiarSeleccion() {
+            limpiarVehiculoSeleccionado();
+            ocultarClienteRapido();
+            ocultarVehiculoRapido();
+            limpiarClienteSeleccionado();
+            indiceActivo = -1;
         }
 
         function seleccionarVehiculo(id, descripcion, kilometraje = null) {
+            ocultarVehiculoRapido();
             vehiculoId.value = id;
             datosSinRegistro.classList.add('d-none');
             detalleVehiculoNuevo.classList.add('d-none');
@@ -289,14 +493,10 @@
         }
 
         function mostrarSinRegistro(prefillChapa = '', conservarCliente = false) {
-            if (conservarCliente) {
-                limpiarVehiculoSeleccionado();
-            } else {
-                limpiarSeleccion();
-            }
+            limpiarClienteSeleccionado();
+            inputBusqueda.value = '';
             datosSinRegistro.classList.remove('d-none');
             listaResultados.replaceChildren();
-            document.getElementById('titulo-datos-vehiculo').textContent = 'Registrar o asociar vehículo';
             detalleVehiculoNuevo.classList.add('d-none');
             resultadosChapaOrden.replaceChildren();
             estadoChapaOrden.textContent = '';
@@ -328,7 +528,7 @@
         function buscarCliente() {
             const termino = inputBusqueda.value.trim();
             listaResultados.innerHTML = '';
-            limpiarSeleccion();
+            limpiarClienteSeleccionado();
             if (termino.length < 1) return;
 
             fetch(`{{ url_for('ordenes.buscar_clientes') }}?q=${encodeURIComponent(termino)}`)
@@ -344,11 +544,12 @@
                             const acciones = document.createElement('div');
                             acciones.className = 'd-flex gap-2';
 
-                            const registrar = document.createElement('a');
+                            const registrar = document.createElement('button');
+                            registrar.type = 'button';
                             registrar.className = 'btn btn-primary btn-sm';
                             registrar.dataset.opcionLista = 'registrar';
-                            registrar.textContent = 'Sí, registrar cliente';
-                            registrar.href = `{{ url_for('clientes.nuevo_cliente') }}?cedula=${encodeURIComponent(termino)}&volver_a_orden=1`;
+                            registrar.textContent = 'Registrar cliente aquí';
+                            registrar.addEventListener('click', () => mostrarClienteRapido(termino, 'ci'));
 
                             const continuar = document.createElement('button');
                             continuar.type = 'button';
@@ -371,7 +572,7 @@
                         boton.className = 'list-group-item list-group-item-action';
                         boton.dataset.opcionLista = 'cliente';
                         boton.textContent = `CI ${cliente.cedula} - ${cliente.nombre} ${cliente.apellido}${cliente.telefono ? ` · ${cliente.telefono}` : ''}`;
-                        boton.addEventListener('click', () => cargarVehiculosCliente(cliente));
+                        boton.addEventListener('click', () => seleccionarCliente(cliente));
                         listaResultados.append(boton);
                     });
                     actualizarIndiceActivo(0);
@@ -382,8 +583,10 @@
         }
 
         function seleccionarClienteParaChapa(cliente) {
+            ocultarClienteRapido();
             clienteSeleccionado = cliente;
             clienteId.value = cliente.id;
+            formularioVehiculoRapido.querySelector('[name="cliente_id"]').value = cliente.id;
             clienteSeleccionadoTexto.textContent =
                 `Cliente seleccionado: ${cliente.nombre} ${cliente.apellido} · C.I. ${cliente.cedula}`;
             clienteSeleccionadoVista.classList.remove('d-none');
@@ -404,8 +607,14 @@
                     if (!data.clientes || data.clientes.length === 0) {
                         const vacio = document.createElement('div');
                         vacio.className = 'list-group-item text-muted';
-                        vacio.textContent = 'No se encontró un cliente con esos datos. Puedes registrarlo aquí abajo.';
+                        vacio.textContent = 'No se encontró un cliente con esos datos.';
                         listaClientesChapa.append(vacio);
+                        const registrar = document.createElement('button');
+                        registrar.type = 'button';
+                        registrar.className = 'list-group-item list-group-item-action';
+                        registrar.textContent = '+ Registrar cliente aquí';
+                        registrar.addEventListener('click', () => mostrarClienteRapido(termino, 'chapa-cliente'));
+                        listaClientesChapa.append(registrar);
                         return;
                     }
                     data.clientes.forEach(cliente => {
@@ -425,61 +634,39 @@
                 });
         }
 
-        function cargarVehiculosCliente(cliente) {
-            clienteSeleccionado = cliente;
-            clienteId.value = cliente.id;
-            datosSinRegistro.classList.add('d-none');
-            clienteSeleccionadoTexto.textContent = `Cliente seleccionado: ${cliente.nombre} ${cliente.apellido} · C.I. ${cliente.cedula}`;
-            clienteSeleccionadoVista.classList.remove('d-none');
-            botonCambiarCliente.classList.remove('d-none');
-            indiceActivo = -1;
-            fetch(`{{ url_for('ordenes.vehiculos_cliente', cliente_id=0) }}`.replace('/0', `/${cliente.id}`))
-                .then(response => response.json())
-                .then(data => {
-                    listaResultados.innerHTML = '';
-                    if (!data.vehiculos || data.vehiculos.length === 0) {
-                        const caja = document.createElement('div');
-                        caja.className = 'list-group-item';
-                        caja.textContent = `CI ${cliente.cedula} - ${cliente.nombre} ${cliente.apellido}: aún no tiene vehículos registrados.`;
-                        listaResultados.append(caja);
-                    }
-                    data.vehiculos.forEach(vehiculo => {
-                        const boton = document.createElement('button');
-                        boton.type = 'button';
-                        boton.className = 'list-group-item list-group-item-action';
-                        boton.dataset.opcionLista = 'vehiculo';
-                        boton.textContent = `${vehiculo.marca} ${vehiculo.modelo} - Chapa: ${vehiculo.chapa}${vehiculo.anio ? ` (${vehiculo.anio})` : ''}`;
-                        boton.addEventListener('click', () => seleccionarVehiculo(
-                            vehiculo.id,
-                            `${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.chapa}`,
-                            vehiculo.kilometraje
-                        ));
-                        listaResultados.append(boton);
-                    });
-
-                    const registrar = document.createElement('button');
-                    registrar.type = 'button';
-                    registrar.className = 'list-group-item list-group-item-action register-vehicle-option';
-                    registrar.dataset.opcionLista = 'registrar';
-                    registrar.textContent = '+ Registrar vehículo para este cliente';
-                    registrar.addEventListener('click', () => {
-                        vehiculoId.value = '';
-                        clienteId.value = cliente.id;
-                        vehiculoSeleccionado.classList.add('d-none');
-                        datosSinRegistro.classList.remove('d-none');
-                        document.getElementById('titulo-datos-vehiculo').textContent =
-                            `Registrar o asociar vehículo para ${cliente.nombre} ${cliente.apellido} (CI ${cliente.cedula})`;
-                        detalleVehiculoNuevo.classList.add('d-none');
-                        chapaOrden.value = '';
-                        resultadosChapaOrden.replaceChildren();
-                        estadoChapaOrden.textContent = '';
-                        listaResultados.innerHTML = '';
-                        chapaOrden.focus();
-                    });
-                    listaResultados.append(registrar);
-                    actualizarIndiceActivo(0);
-                });
+        function seleccionarCliente(cliente) {
+            seleccionarClienteParaChapa(cliente);
+            listaResultados.replaceChildren();
         }
+
+        document.getElementById('guardar-cliente-rapido').addEventListener('click', async event => {
+            const boton = event.currentTarget;
+            const requeridos = formularioClienteRapido.querySelectorAll('input[required]');
+            for (const campo of requeridos) {
+                if (!campo.reportValidity()) return;
+            }
+            const error = document.getElementById('cliente-rapido-error');
+            boton.disabled = true;
+            error.textContent = '';
+            try {
+                const data = await enviarFormularioRapido(
+                    `{{ url_for('clientes.nuevo_cliente_rapido') }}`,
+                    formularioClienteRapido
+                );
+                const flujo = flujoClienteRapido;
+                ocultarClienteRapido();
+                if (flujo === 'ci') {
+                    seleccionarCliente(data.cliente);
+                } else {
+                    seleccionarClienteParaChapa(data.cliente);
+                }
+            } catch (errorRegistro) {
+                error.textContent = errorRegistro.message;
+                boton.disabled = false;
+            }
+        });
+
+        document.getElementById('cancelar-cliente-rapido').addEventListener('click', ocultarClienteRapido);
 
         function buscarChapaParaOrden() {
             const chapa = chapaOrden.value.trim();
@@ -521,7 +708,7 @@
                     });
 
                     if (data.coincidencia_exacta) {
-                        estadoChapaOrden.textContent = 'El vehículo ya existe. Selecciónalo arriba para asociarlo también a este cliente.';
+                        estadoChapaOrden.textContent = 'El vehículo ya existe. Selecciónalo arriba para usarlo en esta orden.';
                         if (resultadosChapaOrden.firstElementChild) {
                             resultadosChapaOrden.firstElementChild.focus();
                         }
@@ -569,12 +756,17 @@
         function buscarVehiculoPorChapa() {
             const termino = inputBusqueda.value.trim();
             listaResultados.innerHTML = '';
+            ocultarVehiculoRapido();
             limpiarVehiculoSeleccionado();
             if (termino.length < 2) return;
 
             fetch(`{{ url_for('ordenes.buscar_vehiculos') }}?q=${encodeURIComponent(termino)}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (!response.ok) throw new Error('No se pudo realizar la búsqueda.');
+                    return response.json();
+                })
                 .then(data => {
+                    if (inputBusqueda.value.trim() !== termino) return;
                     if (!data.vehiculos || data.vehiculos.length === 0) {
                         const caja = document.createElement('div');
                         caja.className = 'list-group-item';
@@ -583,11 +775,12 @@
                         texto.textContent = 'No se encontró un vehículo registrado.';
                         const acciones = document.createElement('div');
                         acciones.className = 'd-flex gap-2';
-                        const registrar = document.createElement('a');
+                        const registrar = document.createElement('button');
+                        registrar.type = 'button';
                         registrar.className = 'btn btn-primary btn-sm';
                         registrar.dataset.opcionLista = 'registrar';
-                        registrar.textContent = 'Sí, registrar vehículo';
-                        registrar.href = `{{ url_for('vehiculos.nuevo_vehiculo') }}?chapa=${encodeURIComponent(termino)}&volver_a_orden=1${clienteId.value ? `&cliente_id=${encodeURIComponent(clienteId.value)}` : ''}`;
+                        registrar.textContent = 'Registrar vehículo aquí';
+                        registrar.addEventListener('click', () => mostrarVehiculoRapido(termino));
                         const continuar = document.createElement('button');
                         continuar.type = 'button';
                         continuar.className = 'btn btn-outline-secondary btn-sm';
@@ -618,14 +811,110 @@
                         listaResultados.append(boton);
                     });
                     actualizarIndiceActivo(0);
+                })
+                .catch(error => {
+                    listaResultados.innerHTML = '';
+                    const aviso = document.createElement('div');
+                    aviso.className = 'list-group-item text-danger';
+                    aviso.textContent = error.message;
+                    listaResultados.append(aviso);
                 });
         }
+
+        document.getElementById('guardar-vehiculo-rapido').addEventListener('click', async event => {
+            const boton = event.currentTarget;
+            const requeridos = formularioVehiculoRapido.querySelectorAll('input[required]');
+            for (const campo of requeridos) {
+                if (!campo.reportValidity()) return;
+            }
+            const error = document.getElementById('vehiculo-rapido-error');
+            boton.disabled = true;
+            error.textContent = '';
+            try {
+                const data = await enviarFormularioRapido(
+                    `{{ url_for('vehiculos.nuevo_vehiculo_rapido') }}`,
+                    formularioVehiculoRapido
+                );
+                const vehiculo = data.vehiculo;
+                ocultarVehiculoRapido();
+                seleccionarVehiculo(
+                    vehiculo.id,
+                    `${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.chapa}`,
+                    vehiculo.kilometraje
+                );
+            } catch (errorRegistro) {
+                error.textContent = errorRegistro.message;
+                boton.disabled = false;
+            }
+        });
+
+        document.getElementById('cancelar-vehiculo-rapido').addEventListener('click', ocultarVehiculoRapido);
+
+        document.getElementById('guardar-vehiculo-inline').addEventListener('click', async event => {
+            const boton = event.currentTarget;
+            const campos = {
+                chapa: document.getElementById('chapa'),
+                marca: document.getElementById('marca'),
+                modelo: document.getElementById('modelo'),
+                anio: document.getElementById('anio'),
+                kilometraje: document.getElementById('kilometraje')
+            };
+            const error = document.getElementById('vehiculo-inline-error');
+
+            for (const campo of Object.values(campos)) {
+                if (campo.hasAttribute('required') && !campo.reportValidity()) return;
+            }
+            if (!campos.chapa.value.trim() || !campos.marca.value.trim() || !campos.modelo.value.trim()) {
+                error.textContent = 'Indica chapa, marca y modelo.';
+                return;
+            }
+
+            const datos = new URLSearchParams();
+            datos.set('csrf_token', document.querySelector('input[name="csrf_token"]').value);
+            datos.set('cliente_id', clienteId.value);
+            datos.set('chapa', campos.chapa.value.trim());
+            datos.set('marca', campos.marca.value.trim());
+            datos.set('modelo', campos.modelo.value.trim());
+            datos.set('anio', campos.anio.value);
+            datos.set('kilometraje', campos.kilometraje.value);
+
+            boton.disabled = true;
+            error.textContent = '';
+            try {
+                const response = await fetch(`{{ url_for('vehiculos.nuevo_vehiculo_rapido') }}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: datos
+                });
+                let data;
+                try {
+                    data = await response.json();
+                } catch {
+                    throw new Error('El servidor devolvió una respuesta inválida.');
+                }
+                if (!response.ok) {
+                    throw new Error(data.error || 'No se pudo registrar el vehículo.');
+                }
+                const vehiculo = data.vehiculo;
+                detalleVehiculoNuevo.classList.add('d-none');
+                seleccionarVehiculo(
+                    vehiculo.id,
+                    `${vehiculo.marca} ${vehiculo.modelo} - ${vehiculo.chapa}`,
+                    vehiculo.kilometraje
+                );
+                error.textContent = '';
+            } catch (errorRegistro) {
+                error.textContent = errorRegistro.message;
+                boton.disabled = false;
+            }
+        });
 
         document.querySelectorAll('[data-modo]').forEach(boton => {
             boton.addEventListener('click', () => {
                 document.querySelectorAll('[data-modo]').forEach(item => item.classList.remove('active'));
                 boton.classList.add('active');
                 modoBusqueda = boton.dataset.modo;
+                modoBusquedaInput.value = modoBusqueda;
                 inputBusqueda.value = '';
                 listaResultados.innerHTML = '';
                 limpiarSeleccion();
@@ -643,6 +932,7 @@
         });
 
         inputClienteChapa.addEventListener('input', () => {
+            ocultarClienteRapido();
             clearTimeout(temporizadorClienteChapa);
             temporizadorClienteChapa = setTimeout(buscarClientesParaChapa, 200);
         });
@@ -650,6 +940,7 @@
         botonQuitarClienteChapa.addEventListener('click', () => {
             clienteId.value = '';
             clienteSeleccionado = null;
+            formularioVehiculoRapido.querySelector('[name="cliente_id"]').value = '';
             clienteSeleccionadoVista.classList.add('d-none');
             clienteSeleccionadoTexto.textContent = '';
             botonCambiarCliente.classList.add('d-none');
@@ -659,18 +950,13 @@
         });
 
         linkRegistrarClienteChapa.addEventListener('click', event => {
-            event.preventDefault();
-            const destino = new URL(linkRegistrarClienteChapa.href);
-            const chapa = chapaOrden.value.trim() || inputBusqueda.value.trim();
-            const clienteTermino = inputClienteChapa.value.trim();
-            if (chapa) destino.searchParams.set('chapa', chapa);
-            if (clienteTermino) destino.searchParams.set('cedula', clienteTermino);
-            if (vehiculoId.value) destino.searchParams.set('vehiculo_id', vehiculoId.value);
-            window.location.href = destino.toString();
+            mostrarClienteRapido(inputClienteChapa.value.trim(), 'chapa-cliente');
         });
 
         inputBusqueda.addEventListener('input', () => {
             clearTimeout(temporizadorBusqueda);
+            ocultarClienteRapido();
+            ocultarVehiculoRapido();
             indiceActivo = -1;
             if (modoBusqueda === 'chapa') {
                 clienteParaChapa.classList.remove('d-none');
@@ -695,42 +981,26 @@
         });
 
         document.getElementById('btn-sin-registro').addEventListener('click', () => {
-            const termino = inputBusqueda.value.trim();
-            mostrarSinRegistro(modoBusqueda === 'chapa' ? termino : '', modoBusqueda === 'chapa');
+            mostrarSinRegistro();
         });
 
         botonCambiarVehiculo.addEventListener('click', () => {
-            const cliente = clienteSeleccionado;
-            vehiculoId.value = '';
-            vehiculoSeleccionado.classList.add('d-none');
-            kilometrajeIngresoWrap.classList.add('d-none');
-            kilometrajeIngreso.required = false;
-            kilometrajeIngreso.value = '';
-            kilometrajeIngreso.min = '0';
-            if (cliente) {
-                cargarVehiculosCliente(cliente);
-            } else {
-                buscarVehiculoPorChapa();
-            }
+            limpiarVehiculoSeleccionado();
+            datosSinRegistro.classList.remove('d-none');
+            chapaOrden.focus();
         });
 
         botonCambiarCliente.addEventListener('click', () => {
-            if (modoBusqueda === 'chapa') {
-                botonQuitarClienteChapa.click();
-                inputClienteChapa.focus();
-            } else {
-                limpiarSeleccion();
-                datosSinRegistro.classList.add('d-none');
-                listaResultados.innerHTML = '';
-                inputBusqueda.value = '';
-                inputBusqueda.focus();
-            }
+            limpiarClienteSeleccionado();
+            listaResultados.replaceChildren();
+            inputBusqueda.value = '';
+            inputBusqueda.focus();
         });
 
         document.querySelector('form[action="{{ url_for("ordenes.nueva_orden") }}"]').addEventListener('submit', event => {
             if (!vehiculoId.value && datosSinRegistro.classList.contains('d-none')) {
                 event.preventDefault();
-                alert('Selecciona un cliente y vehículo, o elige continuar sin registro.');
+                alert('Selecciona un vehículo o completa sus datos para registrarlo.');
                 return;
             }
             if (!vehiculoId.value && detalleVehiculoNuevo.classList.contains('d-none')) {
@@ -757,22 +1027,27 @@
             if (event.key === 'Enter') event.preventDefault();
         });
 
-        if (modoBusquedaInicial === 'chapa') {
-            document.querySelector('[data-modo="chapa"]').click();
-            inputBusqueda.value = chapaInicial;
-            clienteParaChapa.classList.remove('d-none');
-            if (clienteInicial) {
-                seleccionarClienteParaChapa(clienteInicial);
+        if (clienteInicial) {
+            seleccionarClienteParaChapa(clienteInicial);
+        }
+        if (vehiculoInicial) {
+            seleccionarVehiculo(
+                vehiculoInicial.id,
+                `${vehiculoInicial.marca} ${vehiculoInicial.modelo} - ${vehiculoInicial.chapa}`,
+                vehiculoInicial.kilometraje
+            );
+            if (kilometrajeIngresoInicial !== '') {
+                kilometrajeIngreso.value = kilometrajeIngresoInicial;
             }
-            if (vehiculoInicial) {
-                seleccionarVehiculo(
-                    vehiculoInicial.id,
-                    `${vehiculoInicial.marca} ${vehiculoInicial.modelo} - ${vehiculoInicial.chapa}`,
-                    vehiculoInicial.kilometraje
-                );
-            } else if (chapaInicial) {
-                buscarVehiculoPorChapa();
-            }
+        }
+        if (chapaInicial && !vehiculoInicial && !vehiculoNuevoInicial) {
+            chapaOrden.value = chapaInicial;
+            buscarChapaParaOrden();
+        }
+        if (vehiculoNuevoInicial) {
+            datosSinRegistro.classList.remove('d-none');
+            detalleVehiculoNuevo.classList.remove('d-none');
+            document.getElementById('kilometraje').required = true;
         }
 
         // Función para recalcular subtotales y total general
@@ -885,6 +1160,16 @@
                 }
             }
         });
+
+        document.querySelectorAll('.select-repuesto').forEach(select => {
+            const option = select.options[select.selectedIndex];
+            const nombre = option.getAttribute('data-nombre') || '';
+            const precio = select.closest('tr').querySelector('.input-precio');
+            if (nombre.includes('mano de obra') || nombre.includes('servicio')) {
+                precio.removeAttribute('readonly');
+            }
+        });
+        calcularTotales();
     </script>
 
 </body>

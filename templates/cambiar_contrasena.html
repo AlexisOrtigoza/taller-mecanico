@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cambiar contraseña - Taller Mecánico</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    {% include '_session_controls.html' %}
+    <main class="container py-5" style="max-width: 520px;">
+        <section class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-3">Cambiar contraseña</h1>
+                {% if current_user.debe_cambiar_password %}
+                    <p class="text-muted">Debes establecer una contraseña personal antes de continuar.</p>
+                {% endif %}
+                {% if error %}
+                    <div class="alert alert-danger" role="alert">{{ error }}</div>
+                {% endif %}
+                <form method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <div class="mb-3">
+                        <label for="contrasena_actual" class="form-label">Contraseña actual o temporal</label>
+                        <input id="contrasena_actual" name="contrasena_actual" type="password"
+                               class="form-control" autocomplete="current-password" maxlength="128" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="contrasena_nueva" class="form-label">Nueva contraseña</label>
+                        <input id="contrasena_nueva" name="contrasena_nueva" type="password"
+                               class="form-control" autocomplete="new-password" minlength="14"
+                               maxlength="128" required>
+                        <div class="form-text">Usa al menos 14 caracteres.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="confirmar" class="form-label">Confirmar nueva contraseña</label>
+                        <input id="confirmar" name="confirmar" type="password" class="form-control"
+                               autocomplete="new-password" minlength="14" maxlength="128" required>
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">Actualizar contraseña</button>
+                </form>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{% if current_user %}
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
+    <div class="container-fluid px-3">
+        <a class="navbar-brand fw-bold" href="{{ url_for('main.dashboard') }}">Taller Mecánico</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#barraPrincipal">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="barraPrincipal">
+            <div class="navbar-nav me-auto gap-1">
+                <a class="nav-link" href="{{ url_for('main.dashboard') }}">Órdenes</a>
+                {% if current_user.rol in ('admin', 'cajero') %}
+                    <a class="nav-link" href="{{ url_for('clientes.lista_clientes') }}">Clientes</a>
+                    <a class="nav-link" href="{{ url_for('vehiculos.lista_vehiculos') }}">Vehículos</a>
+                    <a class="nav-link" href="{{ url_for('caja.panel') }}">Caja</a>
+                    <a class="nav-link fw-semibold text-warning" href="{{ url_for('ordenes.nueva_orden') }}">+ Nueva orden</a>
+                {% endif %}
+                <a class="nav-link" href="{{ url_for('repuestos.gestionar_repuestos') }}">Inventario</a>
+                {% if current_user.rol == 'admin' %}
+                    <a class="nav-link" href="{{ url_for('usuarios.lista_usuarios') }}">Personal</a>
+                {% endif %}
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-2 mt-lg-0">
+                <span class="text-light small d-none d-md-inline">
+                    {{ current_user.nombre_completo }}
+                </span>
+                <a class="btn btn-outline-light btn-sm" href="{{ url_for('auth.cambiar_contrasena') }}">Contraseña</a>
+                <form method="POST" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                    <button class="btn btn-outline-light btn-sm" type="submit">Salir</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+</div>
+{% endif %}

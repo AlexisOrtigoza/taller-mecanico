@@ -6,14 +6,31 @@
     <title>Taller Mecánico - Dashboard</title>
     <!-- Bootstrap CSS por CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .tabla-operativa { font-size: 0.88rem; }
+        .tabla-operativa th { font-weight: 600; white-space: nowrap; }
+        .tabla-operativa td { padding-top: 0.55rem; padding-bottom: 0.55rem; vertical-align: middle; }
+        .fila-principal { font-weight: 700; }
+        .texto-secundario { color: #6c757d; font-size: 0.78rem; }
+        .badge-pago { min-width: 76px; }
+        .panel-metricas { margin-bottom: 0.65rem; }
+        .panel-metricas .card-body { padding: 0.55rem 0.75rem; }
+        .panel-metricas h3 { font-size: 1.25rem; }
+        .panel-metricas small { font-size: 0.72rem; }
+        .busqueda-compacta { padding: 0.65rem; margin-bottom: 0.65rem; }
+        .busqueda-compacta .form-control,
+        .busqueda-compacta .form-select,
+        .busqueda-compacta .btn { min-height: 38px; }
+    </style>
 </head>
 <body class="bg-light">
+    {% include '_session_controls.html' %}
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             <div class="container mt-3">
                 {% for category, message in messages %}
-                    <div class="alert alert-{{ 'success' if category == 'success' else 'info' }} alert-dismissible fade show" role="alert">
+                    <div class="alert alert-{{ 'success' if category == 'success' else 'danger' if category == 'error' else 'info' }} alert-dismissible fade show" role="alert">
                         {{ message }}
                         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
                     </div>
@@ -22,40 +39,11 @@
         {% endif %}
     {% endwith %}
 
-    <div class="mb-3 d-flex justify-content-between align-items-center">
-        <div>
-            <a href="{{ url_for('clientes.lista_clientes') }}" class="btn btn-success btn-sm">Clientes</a>
-            <a href="{{ url_for('vehiculos.lista_vehiculos') }}" class="btn btn-primary btn-sm">Vehículos</a>
-            <a href="{{ url_for('ordenes.nueva_orden') }}" class="btn btn-warning btn-sm text-dark fw-bold">+ Nueva Orden</a>
-            <a href="{{ url_for('repuestos.gestionar_repuestos') }}" class="btn btn-info btn-sm text-dark fw-bold">📦 Gestionar Repuestos</a>
-        </div>
-        <div>
-            {% if mostrar_ocultos %}
-                <a href="{{ url_for('main.dashboard') }}" class="btn btn-secondary btn-sm">Ver Activas</a>
-            {% else %}
-                <a href="{{ url_for('main.dashboard', ver_ocultos=1) }}" class="btn btn-outline-secondary btn-sm">Ver Historial (Ocultas)</a>
-            {% endif %}
-        </div>
-    </div>
-
-    <div class="container mt-5">
-        <div class="row mb-4">
-            <div class="col">
-                <h2>🚗 Sistema de Gestión - Taller Mecánico</h2>
-                <p class="text-muted">
-                    {% if mostrar_ocultos %}
-                        Historial de órdenes ocultas/finalizadas
-                    {% else %}
-                        Panel general de órdenes de trabajo activas
-                    {% endif %}
-                </p>
-            </div>
-        </div>
-
+    <div class="container-fluid px-3 mt-2">
         {% if metricas %}
-        <div class="row g-3 mb-4">
+        <div class="row g-2 panel-metricas">
             <div class="col-6 col-md-3">
-                <div class="card text-center shadow-sm"><div class="card-body"><h3 class="mb-0">{{ metricas.activas }}</h3><small class="text-muted">Órdenes activas</small></div></div>
+                <div class="card text-center shadow-sm"><div class="card-body"><h3 class="mb-0">{{ metricas.activas }}</h3><small class="text-muted">Activas</small></div></div>
             </div>
             <div class="col-6 col-md-3">
                 <div class="card text-center shadow-sm border-warning"><div class="card-body"><h3 class="mb-0 text-warning">{{ metricas.pendientes }}</h3><small class="text-muted">Pendientes</small></div></div>
@@ -69,42 +57,62 @@
         </div>
         {% endif %}
 
-        <form method="GET" class="card card-body shadow-sm mb-3">
+        <form method="GET" class="card card-body shadow-sm busqueda-compacta">
             {% if mostrar_ocultos %}
                 <input type="hidden" name="ver_ocultos" value="1">
             {% endif %}
             <div class="row g-2">
-                <div class="col-md-6">
-                    <input type="search" name="buscar" class="form-control" value="{{ busqueda or '' }}" placeholder="Buscar por número, chapa o vehículo">
+                <div class="{{ 'col-md-4' if rol in ('admin', 'cajero') else 'col-md-6' }}">
+                    <input type="search" name="buscar" class="form-control" value="{{ busqueda or '' }}"
+                           placeholder="Buscar por número, cliente, chapa o vehículo" autofocus>
                 </div>
-                <div class="col-md-4">
+                <div class="{{ 'col-md-3' if rol in ('admin', 'cajero') else 'col-md-4' }}">
                     <select name="estado" class="form-select">
                         <option value="">Todos los estados</option>
-                        {% for opcion in ('Pendiente', 'En Proceso', 'Finalizado') %}
+                        {% for opcion in ('Pendiente', 'En Proceso', 'Listo para retirar', 'Entregado', 'Finalizado') %}
                             <option value="{{ opcion }}" {% if estado == opcion %}selected{% endif %}>{{ opcion }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-2 d-grid">
+                {% if rol in ('admin', 'cajero') %}
+                    <div class="col-md-3">
+                        <select name="mecanico_id" class="form-select">
+                            <option value="">Todos los mecánicos</option>
+                            {% for mecanico in mecanicos %}
+                                <option value="{{ mecanico.id }}"
+                                    {% if mecanico_filtro == mecanico.id|string %}selected{% endif %}>
+                                    {{ mecanico.nombre_completo }}{{ ' (inactivo)' if not mecanico.activo else '' }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                {% endif %}
+                <div class="{{ 'col-md-2' if rol in ('admin', 'cajero') else 'col-md-2' }} d-grid">
                     <button type="submit" class="btn btn-dark">Buscar</button>
                 </div>
             </div>
         </form>
 
-        <!-- Tarjeta con la tabla de órdenes -->
+        <!-- Tabla operativa compacta -->
         <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <span>{{ 'Órdenes Ocultas' if mostrar_ocultos else 'Órdenes de Trabajo Recientes' }}</span>
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2">
+                <span>{{ 'Historial' if mostrar_ocultos else 'Órdenes recientes' }} <span class="badge bg-secondary ms-1">{{ ordenes|length }}</span></span>
+                {% if mostrar_ocultos %}
+                    <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline-light btn-sm">Ver activas</a>
+                {% else %}
+                    <a href="{{ url_for('main.dashboard', ver_ocultos=1) }}" class="btn btn-outline-light btn-sm">Historial</a>
+                {% endif %}
             </div>
-            <div class="card-body">
-                <table class="table table-striped table-hover align-middle">
-                    <thead class="table-dark">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                <table class="table table-hover tabla-operativa mb-0">
+                    <thead class="table-light">
                         <tr>
                             <th>ID</th>
-                            <th>Vehículo</th>
-                            <th>Síntoma / Diagnóstico</th>
+                            <th>Cliente / vehículo</th>
                             <th>Estado</th>
-                            <th>Fecha de Ingreso</th>
+                            <th>Pago</th>
+                            <th>Ingreso</th>
                             <th>Acciones</th>
                         </tr>
                     </thead>
@@ -112,65 +120,80 @@
                         {% for orden in ordenes %}
                         <tr>
                             <td>#{{ orden.id }}</td>
-                            <td>{{ orden.marca }} {{ orden.modelo }} ({{ orden.chapa }})</td>
-                            <td>{{ orden.sintoma }}</td>
-                            
                             <td>
-                                {% if orden.estado == 'Pendiente' %}
-                                    <span class="badge bg-warning text-dark">Pendiente</span>
-                                {% elif orden.estado == 'En Proceso' %}
-                                    <span class="badge bg-primary">En Proceso</span>
-                                {% else %}
-                                    <span class="badge bg-success">Finalizado</span>
-                                {% endif %}                                
-                                <!-- Botones rápidos para cambiar estado -->
-                                <div class="btn-group ms-2" role="group">
-                                    {% if not orden.oculto %}
-                                        <form action="{{ url_for('ordenes.cambiar_estado_orden', orden_id=orden.id) }}" method="POST" class="d-inline">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                            <input type="hidden" name="nuevo_estado" value="Pendiente">
-                                            <button type="submit" class="btn btn-outline-warning btn-sm" title="Pendiente">⏳</button>
-                                        </form>
-                                        <form action="{{ url_for('ordenes.cambiar_estado_orden', orden_id=orden.id) }}" method="POST" class="d-inline">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                            <input type="hidden" name="nuevo_estado" value="En Proceso">
-                                            <button type="submit" class="btn btn-outline-primary btn-sm" title="En Proceso">⚙️</button>
-                                        </form>
-                                        <form action="{{ url_for('ordenes.cambiar_estado_orden', orden_id=orden.id) }}" method="POST" class="d-inline">
-                                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                            <input type="hidden" name="nuevo_estado" value="Finalizado">
-                                            <button type="submit" class="btn btn-outline-success btn-sm" title="Finalizado">✅</button>
-                                        </form>
-                                    {% else %}
-                                        <button class="btn btn-outline-secondary btn-sm" disabled title="No se puede modificar una orden archivada">🔒 Archivada</button>
-                                    {% endif %}
-                                </div>
+                                <div class="fila-principal">{{ orden.cliente_nombre }}</div>
+                                <div>{{ orden.marca }} {{ orden.modelo }} · <strong>{{ orden.chapa }}</strong></div>
+                                {% if orden.mecanico_nombre %}<div class="texto-secundario">Mecánico: {{ orden.mecanico_nombre }}</div>{% endif %}
                             </td>
-
-                            <td>{{ orden.fecha_ingreso }}</td>
-                            <td>
-                                <div class="d-flex gap-1">
-                                    <button class="btn btn-sm btn-info" onclick="verDetalle({{ orden.id }})" title="Ver detalle">👁️</button>
-                                    <a href="{{ url_for('ordenes.seguimiento_orden', id=orden.id) }}" target="_blank" class="btn btn-sm btn-outline-dark" title="Abrir seguimiento público">🔗</a>
-                                    
-                                    {% if not orden.oculto and orden.estado == 'Finalizado' %}
-                                    <form action="{{ url_for('ordenes.ocultar_orden', id=orden.id) }}" method="POST" style="display:inline;" onsubmit="return confirmarArchivo()">
+                            <td style="min-width: 150px">
+                                {% if not orden.oculto %}
+                                    <form action="{{ url_for('ordenes.cambiar_estado_orden', orden_id=orden.id) }}" method="POST">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Archivar orden">
-                                            📦 Archivar
-                                        </button>
+                                        <select name="nuevo_estado" class="form-select form-select-sm"
+                                                onchange="this.form.submit()" aria-label="Estado de la orden">
+                                            {% for estado_orden in ('Pendiente', 'En Proceso', 'Listo para retirar', 'Entregado') %}
+                                            <option value="{{ estado_orden }}" {% if orden.estado == estado_orden %}selected{% endif %}>{{ estado_orden }}</option>
+                                            {% endfor %}
+                                            {% if orden.estado == 'Finalizado' %}
+                                            <option value="Finalizado" selected>Finalizado (antiguo)</option>
+                                            {% endif %}
+                                        </select>
                                     </form>
+                                {% else %}
+                                    <span class="badge bg-secondary">Archivada</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% set saldo = (orden.costo_total|float - orden.pagado|float) %}
+                                {% if saldo <= 0 and orden.costo_total|float > 0 %}
+                                    <span class="badge bg-success badge-pago">Pagado</span>
+                                {% elif orden.pagado|float > 0 %}
+                                    <span class="badge bg-warning text-dark badge-pago">Parcial</span>
+                                {% else %}
+                                    <span class="badge bg-danger badge-pago">Pendiente</span>
                                     {% endif %}
+                                {% if saldo > 0 %}
+                                    <div class="texto-secundario mt-1">Saldo: {{ '{:,.0f}'.format(saldo).replace(',', '.') }} Gs.</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap">{{ orden.fecha_ingreso.strftime('%d/%m/%Y') if orden.fecha_ingreso else '—' }}<br>
+                                <span class="texto-secundario">{{ orden.fecha_ingreso.strftime('%H:%M') if orden.fecha_ingreso else '' }}</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <button class="btn btn-sm btn-outline-primary" onclick="verDetalle({{ orden.id }})" title="Ver detalle">Detalle</button>
+                                {% if rol in ('admin', 'cajero') %}
+                                <div class="dropdown d-inline">
+                                    <button class="btn btn-sm btn-light border dropdown-toggle" type="button" data-bs-toggle="dropdown">Más</button>
+                                    <ul class="dropdown-menu dropdown-menu-end">
+                                        {% if orden.estado in ('Listo para retirar', 'Entregado', 'Finalizado') %}
+                                        <li><a class="dropdown-item" href="{{ url_for('caja.panel', orden_id=orden.id) }}">Cobrar</a></li>
+                                        <li><a class="dropdown-item" href="{{ url_for('ordenes.imprimir_comprobante', orden_id=orden.id) }}" target="_blank">Comprobante</a></li>
+                                        {% endif %}
+                                        <li><a class="dropdown-item" href="{{ url_for('ordenes.seguimiento_orden', token=orden.tracking_token) }}" target="_blank">Seguimiento</a></li>
+                                        {% if not orden.oculto and orden.estado in ('Entregado', 'Finalizado') %}
+                                        <li><hr class="dropdown-divider"></li>
+                                        <li>
+                                            <form action="{{ url_for('ordenes.ocultar_orden', id=orden.id) }}" method="POST" onsubmit="return confirmarArchivo()">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                                <button type="submit" class="dropdown-item text-secondary">Archivar</button>
+                                            </form>
+                                        </li>
+                                        {% endif %}
+                                    </ul>
                                 </div>
+                                </div>
+                                {% endif %}
                             </td>
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">No hay órdenes para mostrar.</td>
+                            <td colspan="6"
+                                class="text-center text-muted py-4">No hay órdenes para mostrar.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
+                </div>
             </div>
         </div>
     </div>
@@ -204,6 +227,7 @@
                         <thead>
                             <tr>
                                 <th>Repuesto</th>
+                                <th>Detalles</th>
                                 <th>Cant.</th>
                                 <th>Precio Unit.</th>
                                 <th>Subtotal</th>
@@ -213,13 +237,28 @@
                         </tbody>
                         <tfoot>
                             <tr>
-                                <th colspan="3" class="text-end">Total:</th>
+                                <th colspan="4" class="text-end">Total:</th>
                                 <th id="det-total"></th>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
                 <div class="modal-footer">
+                    {% if rol in ('admin', 'cajero') %}
+                    <form id="det-cobro-form" method="POST" class="d-flex gap-2 align-items-end d-none">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="next" value="dashboard">
+                        <select name="metodo" class="form-select form-select-sm" aria-label="Método de pago">
+                            <option value="EFECTIVO">Efectivo</option>
+                            <option value="TRANSFERENCIA">Transferencia</option>
+                            <option value="TARJETA">Tarjeta</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                        <input id="det-cobro-monto" type="number" name="monto" min="1" step="1"
+                               class="form-control form-control-sm" aria-label="Monto a cobrar" required>
+                        <button type="submit" class="btn btn-success btn-sm text-nowrap">Cobrar saldo</button>
+                    </form>
+                    {% endif %}
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
@@ -252,18 +291,37 @@
                     document.getElementById('det-sintoma').innerText = o.sintoma;
                     document.getElementById('det-total').innerText = new Intl.NumberFormat('es-PY').format(o.costo_total) + ' Gs.';
 
+                    const cobroForm = document.getElementById('det-cobro-form');
+                    if (cobroForm) {
+                        const pagado = Number(o.pagado || 0);
+                        const total = Number(o.costo_total || 0);
+                        const saldo = Math.max(total - pagado, 0);
+                        const ordenTerminada = ['Listo para retirar', 'Entregado', 'Finalizado'].includes(o.estado);
+                        cobroForm.classList.toggle('d-none', !ordenTerminada || saldo <= 0);
+                        if (ordenTerminada && saldo > 0) {
+                            cobroForm.action = `/caja/cobrar/${o.id}`;
+                            document.getElementById('det-cobro-monto').value = saldo;
+                            document.getElementById('det-cobro-monto').max = saldo;
+                        }
+                    }
+
                     const body = document.getElementById('det-repuestos-body');
                     body.innerHTML = '';
                     data.repuestos.forEach(r => {
                         const subtotal = r.cantidad * r.precio_unitario;
-                        body.innerHTML += `
-                            <tr>
-                                <td>${r.repuesto_nombre}</td>
-                                <td>${r.cantidad}</td>
-                                <td>${new Intl.NumberFormat('es-PY').format(r.precio_unitario)}</td>
-                                <td>${new Intl.NumberFormat('es-PY').format(subtotal)}</td>
-                            </tr>
-                        `;
+                        const fila = document.createElement('tr');
+                        [
+                            r.repuesto_nombre,
+                            r.repuesto_descripcion || '—',
+                            r.cantidad,
+                            new Intl.NumberFormat('es-PY').format(r.precio_unitario),
+                            new Intl.NumberFormat('es-PY').format(subtotal)
+                        ].forEach(valor => {
+                            const celda = document.createElement('td');
+                            celda.textContent = valor;
+                            fila.appendChild(celda);
+                        });
+                        body.appendChild(fila);
                     });
 
                     const myModal = new bootstrap.Modal(document.getElementById('modalDetalle'));
